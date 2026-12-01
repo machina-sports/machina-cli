@@ -6,7 +6,7 @@ import sys
 import typer
 from rich.panel import Panel
 
-from machina_cli import config_resources, execution_outcome
+from machina_cli import agent_mode, config_resources, execution_outcome
 from machina_cli.project_client import ProjectAPIError, ProjectClient
 from machina_cli.theme import warn
 from machina_cli.ui import (
@@ -87,7 +87,7 @@ def get_workflow(
     data = result.get("data", result)
 
     if json_output:
-        console.print_json(json_lib.dumps(data, default=str))
+        agent_mode.write_json(data)
         return
 
     wf = data if not isinstance(data, list) else data[0] if data else {}

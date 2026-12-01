@@ -18,9 +18,16 @@ runner = CliRunner()
 
 
 def _doc(request_id, title, status="pending", workflow="publish-article"):
-    return {"created": "Thu, 02 Jul 2026 12:00:00 GMT",
-            "value": {"request_id": request_id, "title": title, "status": status,
-                      "action": {"workflow": workflow}, "requested_at": "2026-07-02T12:00:00+00:00"}}
+    return {
+        "created": "Thu, 02 Jul 2026 12:00:00 GMT",
+        "value": {
+            "request_id": request_id,
+            "title": title,
+            "status": status,
+            "action": {"workflow": workflow},
+            "requested_at": "2026-07-02T12:00:00+00:00",
+        },
+    }
 
 
 def test_list_renders_pending_requests():
@@ -56,8 +63,10 @@ def test_list_json_is_parseable():
 
 def test_approve_executes_the_resolve_workflow():
     client = MagicMock()
-    client.post.return_value = {"status": True, "data": {"resolved": True,
-                                                          "dispatch": {"dispatched": True, "workflow": "publish-article"}}}
+    client.post.return_value = {
+        "status": True,
+        "data": {"resolved": True, "dispatch": {"dispatched": True, "workflow": "publish-article"}},
+    }
     with patch("machina_cli.commands.approvals.ProjectClient", return_value=client):
         result = runner.invoke(app, ["approvals", "approve", "abc123"])
     assert result.exit_code == 0
@@ -69,7 +78,10 @@ def test_approve_executes_the_resolve_workflow():
 
 def test_reject_sends_reject_decision():
     client = MagicMock()
-    client.post.return_value = {"status": True, "data": {"resolved": True, "dispatch": {"dispatched": False}}}
+    client.post.return_value = {
+        "status": True,
+        "data": {"resolved": True, "dispatch": {"dispatched": False}},
+    }
     with patch("machina_cli.commands.approvals.ProjectClient", return_value=client):
         result = runner.invoke(app, ["approvals", "reject", "abc123"])
     assert result.exit_code == 0
@@ -79,7 +91,10 @@ def test_reject_sends_reject_decision():
 
 def test_resolve_failure_exits_nonzero_with_reason():
     client = MagicMock()
-    client.post.return_value = {"status": True, "data": {"resolved": False, "error": "request zz not found"}}
+    client.post.return_value = {
+        "status": True,
+        "data": {"resolved": False, "error": "request zz not found"},
+    }
     with patch("machina_cli.commands.approvals.ProjectClient", return_value=client):
         result = runner.invoke(app, ["approvals", "approve", "zz"])
     assert result.exit_code == 1
@@ -88,8 +103,13 @@ def test_resolve_failure_exits_nonzero_with_reason():
 
 def test_approve_reports_dispatch_failure():
     client = MagicMock()
-    client.post.return_value = {"status": True, "data": {"resolved": True,
-                                                          "dispatch": {"dispatched": False, "workflow": "w", "error": "boom"}}}
+    client.post.return_value = {
+        "status": True,
+        "data": {
+            "resolved": True,
+            "dispatch": {"dispatched": False, "workflow": "w", "error": "boom"},
+        },
+    }
     with patch("machina_cli.commands.approvals.ProjectClient", return_value=client):
         result = runner.invoke(app, ["approvals", "approve", "abc123"])
     assert result.exit_code == 0

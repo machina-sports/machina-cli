@@ -25,9 +25,9 @@ from pathlib import Path
 
 import typer
 
+from machina_cli import agent_mode
 from machina_cli.project_client import ProjectAPIError, ProjectClient
-from machina_cli.theme import err, ok
-from machina_cli.ui import console
+from machina_cli.theme import err, ok, require_terminal
 
 SCHEMA = "machina.config/v1"
 
@@ -150,23 +150,20 @@ def check_references(client: ProjectClient, kind: str, body: dict) -> None:
 
 def _emit(json_output: bool, kind: str, operation: str, record: dict | None, ref_id: str):
     if json_output:
-        print(
-            json.dumps(
-                {
-                    "schema": SCHEMA,
-                    "resource": kind,
-                    "operation": operation,
-                    "id": ref_id,
-                    "record": record,
-                },
-                default=str,
-            )
+        agent_mode.write_json(
+            {
+                "schema": SCHEMA,
+                "resource": kind,
+                "operation": operation,
+                "id": ref_id,
+                "record": record,
+            }
         )
         return
     name = (record or {}).get("name", "")
     ok(f"{kind.capitalize()} {operation}", detail=f"{name}  {ref_id}")
     if record is not None:
-        console.print_json(json.dumps(record, default=str))
+        agent_mode.write_json(record)
 
 
 def _guard(json_output: bool, action):
@@ -175,14 +172,14 @@ def _guard(json_output: bool, action):
         return action()
     except ConfigError as error:
         if json_output:
-            print(json.dumps({"schema": SCHEMA, **error.to_payload()}))
+            agent_mode.write_json({"schema": SCHEMA, **error.to_payload()})
         else:
             err(f"{error.message}")
         raise typer.Exit(1) from None
     except ProjectAPIError as error:
         # The human message already went to stderr from the client.
         if json_output:
-            print(json.dumps({"schema": SCHEMA, **error.to_payload()}, default=str))
+            agent_mode.write_json({"schema": SCHEMA, **error.to_payload()})
         raise typer.Exit(1) from None
 
 
@@ -226,6 +223,9 @@ def delete(kind: str, ref: str, project_id: str | None, json_output: bool, yes: 
         if not yes:
             if json_output:
                 raise ConfigError("confirmation_required", "pass --yes to delete non-interactively")
+            require_terminal(
+                f"Confirmation to delete {kind} '{current.get('name')}'", "--yes", "pass"
+            )
             typer.confirm(f"Delete {kind} '{current.get('name')}' ({current['_id']})?", abort=True)
         client.delete(f"{kind}/{current['_id']}")
         _emit(json_output, kind, "deleted", None, current["_id"])

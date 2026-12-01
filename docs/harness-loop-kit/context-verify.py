@@ -94,8 +94,8 @@ import json
 import os
 import sys
 import time
-import urllib.request
 import urllib.error
+import urllib.request
 
 BASE = os.environ.get("CLIENT_API_URL", "").rstrip("/")
 TOKEN = os.environ.get("API_TOKEN", "")
@@ -123,24 +123,39 @@ def _belief_src():
     tests and `--replay` run locally (stdlib-only, no __main__ block -- by contract)."""
     with open(os.path.join(KIT_DIR, "belief.py"), encoding="utf-8") as f:
         return f.read()
-GENAI = {"command": "invoke_prompt", "location": "global", "model": MODEL,
-         "name": "google-genai", "provider": "vertex_ai"}
-CTX_VARS = {"debugger": {"enabled": True}, "google-genai": {
-    "credential": "$TEMP_CONTEXT_VARIABLE_VERTEX_AI_CREDENTIAL",
-    "project_id": "$TEMP_CONTEXT_VARIABLE_VERTEX_AI_PROJECT_ID"}}
+
+
+GENAI = {
+    "command": "invoke_prompt",
+    "location": "global",
+    "model": MODEL,
+    "name": "google-genai",
+    "provider": "vertex_ai",
+}
+CTX_VARS = {
+    "debugger": {"enabled": True},
+    "google-genai": {
+        "credential": "$TEMP_CONTEXT_VARIABLE_VERTEX_AI_CREDENTIAL",
+        "project_id": "$TEMP_CONTEXT_VARIABLE_VERTEX_AI_PROJECT_ID",
+    },
+}
 
 
 def _req(method, path, body=None):
     url = f"{BASE}/{path.lstrip('/')}"
     data = json.dumps(body).encode() if body is not None else None
-    req = urllib.request.Request(url, data=data, method=method,
-                                 headers={"X-Api-Token": TOKEN, "Content-Type": "application/json"})
+    req = urllib.request.Request(
+        url,
+        data=data,
+        method=method,
+        headers={"X-Api-Token": TOKEN, "Content-Type": "application/json"},
+    )
     try:
         with urllib.request.urlopen(req, timeout=120) as r:
             return json.loads(r.read() or "{}")
     except urllib.error.HTTPError as e:
         return {"status": False, "error": {"message": f"HTTP {e.code}: {e.read()[:200]}"}}
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:
         return {"status": False, "error": {"message": str(e)}}
 
 
@@ -158,8 +173,11 @@ def _agent_activation(name):
     d = _req("GET", f"agent/{name}").get("data", {})
     if not (isinstance(d, dict) and d.get("_id")):
         return None
-    return {"status": d.get("status"), "scheduled": d.get("scheduled"),
-            "frequency": (d.get("context") or {}).get("config-frequency")}
+    return {
+        "status": d.get("status"),
+        "scheduled": d.get("scheduled"),
+        "frequency": (d.get("context") or {}).get("config-frequency"),
+    }
 
 
 def _restore_activation(name, prev):
@@ -174,8 +192,10 @@ def _restore_activation(name, prev):
         body["context"] = dict(d.get("context") or {}, **{"config-frequency": prev["frequency"]})
     res = _req("PUT", f"agent/{d['_id']}", body)
     ok = res.get("status") in (True, "success")
-    print(f"  {'OK ' if ok else 'ERR'} agent/{name}: activation restored (active, scheduled={body['scheduled']})"
-          + ("" if ok else f"  -> {json.dumps(res.get('error'))[:120]}"))
+    print(
+        f"  {'OK ' if ok else 'ERR'} agent/{name}: activation restored (active, scheduled={body['scheduled']})"
+        + ("" if ok else f"  -> {json.dumps(res.get('error'))[:120]}")
+    )
 
 
 def _create(kind, body):
@@ -183,8 +203,10 @@ def _create(kind, body):
     _delete_by_name(kind, body["name"])
     res = _req("POST", kind, body)
     ok = res.get("status") in (True, "success")
-    print(f"  {'OK ' if ok else 'ERR'} {kind}/{body['name']}"
-          + ("" if ok else f"  -> {json.dumps(res.get('error'))[:120]}"))
+    print(
+        f"  {'OK ' if ok else 'ERR'} {kind}/{body['name']}"
+        + ("" if ok else f"  -> {json.dumps(res.get('error'))[:120]}")
+    )
     if ok and kind == "agent":
         _restore_activation(body["name"], prev)
     return ok
@@ -858,22 +880,38 @@ def notify_slack(request_data: dict) -> dict:
         return {"status": True, "data": {"notified": False, "error": str(e)[:150]}}
 '''
 
-EVAL_SCHEMA = {"title": "ContextGraphAssessment", "type": "object", "properties": {
-    "assessment": {"type": "string"}}, "required": ["assessment"]}
+EVAL_SCHEMA = {
+    "title": "ContextGraphAssessment",
+    "type": "object",
+    "properties": {"assessment": {"type": "string"}},
+    "required": ["assessment"],
+}
 EVAL_INSTR = (
     "You audit a sports **Context Graph**. You receive edge-health counts (_1-health) and a list of "
     "flagged broken edges (_2-flagged) for ONE edge type. A broken edge means data attributed to the "
     "WRONG entity — e.g. a pre-match analysis or an odds line filed under the wrong fixture.\n"
     "Write a precise 2-3 sentence assessment for an engineering/exec reader: name the edge, how many "
     "are broken and the rate, plus ONE concrete example drawn from _2-flagged. If nothing is broken, "
-    "state plainly that the edge is internally consistent. Be terse and factual — no advice, no fluff.")
+    "state plainly that the edge is internally consistent. Be terse and factual — no advice, no fluff."
+)
 
-LINK_SCHEMA = {"title": "ContextGraphLink", "type": "object", "properties": {
-    "matches": {"type": "array", "items": {"type": "object", "properties": {
-        "market": {"type": "string"}, "fixture": {"type": "string"}}, "required": ["market", "fixture"]}},
-    "orphans": {"type": "array", "items": {"type": "string"}},
-    "assessment": {"type": "string"}},
-    "required": ["matches", "orphans", "assessment"]}
+LINK_SCHEMA = {
+    "title": "ContextGraphLink",
+    "type": "object",
+    "properties": {
+        "matches": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {"market": {"type": "string"}, "fixture": {"type": "string"}},
+                "required": ["market", "fixture"],
+            },
+        },
+        "orphans": {"type": "array", "items": {"type": "string"}},
+        "assessment": {"type": "string"},
+    },
+    "required": ["matches", "orphans", "assessment"],
+}
 LINK_INSTR = (
     "You HEAL a Context Graph **linkability** edge — the value a semantic layer adds over a deterministic "
     "join.\n"
@@ -887,10 +925,15 @@ LINK_INSTR = (
     "pairing, verbatim>, fixture: <the matching fixture from _2-fixtures, verbatim>}. Put pairings with NO "
     "matching fixture into `orphans` (verbatim). Do not invent fixtures — only link to entries present in "
     "_2-fixtures. Also a 2-sentence `assessment` naming ONE recovered example (PT→EN) — the link a "
-    "deterministic join misses.")
+    "deterministic join misses."
+)
 
-INVESTIGATE_SCHEMA = {"title": "ContextGraphInvestigation", "type": "object", "properties": {
-    "narrative": {"type": "string"}}, "required": ["narrative"]}
+INVESTIGATE_SCHEMA = {
+    "title": "ContextGraphInvestigation",
+    "type": "object",
+    "properties": {"narrative": {"type": "string"}},
+    "required": ["narrative"],
+}
 INVESTIGATE_INSTR = (
     "You NARRATE a Context Graph investigator's belief state for an engineer reading Slack. "
     "_1-belief is a JSON belief: ranked hypotheses (cause, p, remedy, next_check), the evidence lines "
@@ -900,130 +943,228 @@ INVESTIGATE_INSTR = (
     "evidence lines in plain words (which signals moved the belief), (3) the single next check that would "
     "most change the picture, and the runner-up cause with its probability. If escalate is true, say in "
     "one clause why a human is needed. Terse, factual, no advice beyond the next check, no invented "
-    "evidence, no numbers that are not in _1-belief.")
+    "evidence, no numbers that are not in _1-belief."
+)
 
 # --- workflow fragments ---
-HVAL = ("{'edge':$.get('cg_health', {}).get('edge','?'),'health':$.get('cg_health', {}),"
-        "'flagged':$.get('cg_flagged', []),'assessment':$.get('cg_summary', {}).get('assessment',''),"
-        # heal attempts ride the history doc: the stuck-heal budget and the timeline both
-        # reconstruct from this trail (each scan is a fresh process with no other memory).
-        "'healed':$.get('cg_healed', {}),"
-        # investigator: the belief state + the LLM's narration ride the same trail doc.
-        "'belief':$.get('cg_belief', {}),"
-        "'investigation':$.get('cg_investigation', {}).get('narrative',''),"
-        "'generator':'context-verify v0.1 (investigator)'}")
-LINKVAL = ("{'edge':'market->fixture(link)','health':$.get('cg_health', {}),"
-           "'recovered_by_semantic':len($.get('cg_link', {}).get('matches', [])),"
-           "'orphans':len($.get('cg_link', {}).get('orphans', [])),"
-           "'assessment':$.get('cg_link', {}).get('assessment',''),"
-           "'unresolved_sample':$.get('cg_unresolved', []),'generator':'context-verify link v0'}")
+HVAL = (
+    "{'edge':$.get('cg_health', {}).get('edge','?'),'health':$.get('cg_health', {}),"
+    "'flagged':$.get('cg_flagged', []),'assessment':$.get('cg_summary', {}).get('assessment',''),"
+    # heal attempts ride the history doc: the stuck-heal budget and the timeline both
+    # reconstruct from this trail (each scan is a fresh process with no other memory).
+    "'healed':$.get('cg_healed', {}),"
+    # investigator: the belief state + the LLM's narration ride the same trail doc.
+    "'belief':$.get('cg_belief', {}),"
+    "'investigation':$.get('cg_investigation', {}).get('narrative',''),"
+    "'generator':'context-verify v0.1 (investigator)'}"
+)
+LINKVAL = (
+    "{'edge':'market->fixture(link)','health':$.get('cg_health', {}),"
+    "'recovered_by_semantic':len($.get('cg_link', {}).get('matches', [])),"
+    "'orphans':len($.get('cg_link', {}).get('orphans', [])),"
+    "'assessment':$.get('cg_link', {}).get('assessment',''),"
+    "'unresolved_sample':$.get('cg_unresolved', []),'generator':'context-verify link v0'}"
+)
 # The self-HEAL output: the recovered links, persisted back into the graph. This is the
 # repaired sub-graph the loop feeds into the client's centralized semantic layer.
-HEALVAL = ("{'edge':'market->fixture','links':$.get('cg_links', []),"
-           "'healed_count':$.get('cg_resolved', 0),"
-           "'deterministic_count':$.get('cg_det_count', 0),'semantic_count':$.get('cg_sem_count', 0),"
-           "'rejected_count':$.get('cg_rejected', 0),"
-           "'orphan_count':len($.get('cg_link', {}).get('orphans', [])),"
-           "'orphans':$.get('cg_link', {}).get('orphans', []),"
-           "'source':'deterministic+semantic','generator':'context-heal v2 (country-map + full universe)'}")
+HEALVAL = (
+    "{'edge':'market->fixture','links':$.get('cg_links', []),"
+    "'healed_count':$.get('cg_resolved', 0),"
+    "'deterministic_count':$.get('cg_det_count', 0),'semantic_count':$.get('cg_sem_count', 0),"
+    "'rejected_count':$.get('cg_rejected', 0),"
+    "'orphan_count':len($.get('cg_link', {}).get('orphans', [])),"
+    "'orphans':$.get('cg_link', {}).get('orphans', []),"
+    "'source':'deterministic+semantic','generator':'context-heal v2 (country-map + full universe)'}"
+)
 
 
 def _audit_workflow(name, title, desc, scan_command, with_heal=False):
     tasks = [
-        {"name": "scan", "type": "connector", "connector": {"command": scan_command, "name": "context-verify-tools"},
-         "inputs": {"limit": "$.get('limit', 200)"},
-         "outputs": {"cg_health": "$.get('health')", "cg_flagged": "$.get('flagged')",
-                     "cg_heal": "$.get('heal_needed', False)"}},
+        {
+            "name": "scan",
+            "type": "connector",
+            "connector": {"command": scan_command, "name": "context-verify-tools"},
+            "inputs": {"limit": "$.get('limit', 200)"},
+            "outputs": {
+                "cg_health": "$.get('health')",
+                "cg_flagged": "$.get('flagged')",
+                "cg_heal": "$.get('heal_needed', False)",
+            },
+        },
         # investigator (belief.py): deterministic belief over the causes of a broken count. Runs
         # BEFORE heal (heal reads `action`) and before save-health (its history read is genuinely
         # the prior readings). heal_agent empty = detect-only pod.
-        {"name": "investigate", "type": "connector",
-         "connector": {"command": "investigate_edge", "name": "context-verify-tools"},
-         "inputs": {"health": "$.get('cg_health', {})", "flagged": "$.get('cg_flagged', [])",
-                    "heal_agent": "'%s'" % (HEAL_AGENT_NAME if with_heal else ""),
-                    "max_heal_attempts": "$.get('max_heal_attempts', 3)"},
-         "outputs": {"cg_belief": "$.get('belief', {})"}},
-        {"name": "context-verify-eval", "type": "prompt", "connector": GENAI,
-         "inputs": {"_1-health": "$.get('cg_health', {})", "_2-flagged": "$.get('cg_flagged', [])"},
-         "outputs": {"cg_summary": "$"}},
+        {
+            "name": "investigate",
+            "type": "connector",
+            "connector": {"command": "investigate_edge", "name": "context-verify-tools"},
+            "inputs": {
+                "health": "$.get('cg_health', {})",
+                "flagged": "$.get('cg_flagged', [])",
+                "heal_agent": "'%s'" % (HEAL_AGENT_NAME if with_heal else ""),
+                "max_heal_attempts": "$.get('max_heal_attempts', 3)",
+            },
+            "outputs": {"cg_belief": "$.get('belief', {})"},
+        },
+        {
+            "name": "context-verify-eval",
+            "type": "prompt",
+            "connector": GENAI,
+            "inputs": {
+                "_1-health": "$.get('cg_health', {})",
+                "_2-flagged": "$.get('cg_flagged', [])",
+            },
+            "outputs": {"cg_summary": "$"},
+        },
         # the LLM narrates the belief for Slack -- only when there is an incident (saves tokens).
-        {"name": "context-investigate-eval", "type": "prompt", "connector": GENAI,
-         # only when there is an incident AND a hypothesis catalog for the edge (the odds edge has
-         # a count but no catalog yet -- nothing to narrate, no LLM call)
-         "condition": "len($.get('cg_belief', {}).get('hypotheses', [])) > 0",
-         "inputs": {"_1-belief": "$.get('cg_belief', {})", "_2-health": "$.get('cg_health', {})"},
-         "outputs": {"cg_investigation": "$"}},
+        {
+            "name": "context-investigate-eval",
+            "type": "prompt",
+            "connector": GENAI,
+            # only when there is an incident AND a hypothesis catalog for the edge (the odds edge has
+            # a count but no catalog yet -- nothing to narrate, no LLM call)
+            "condition": "len($.get('cg_belief', {}).get('hypotheses', [])) > 0",
+            "inputs": {
+                "_1-belief": "$.get('cg_belief', {})",
+                "_2-health": "$.get('cg_health', {})",
+            },
+            "outputs": {"cg_investigation": "$"},
+        },
     ]
     if with_heal:
         # async re-research dispatches for the collapsed fixtures; the workflow name it
         # runs is tenant-specific, baked in at provision time via ANALYSIS_HEAL_WORKFLOW.
         tasks.append(
-            {"name": "heal", "type": "connector",
-             "condition": "$.get('cg_heal', False) == True",
-             "connector": {"command": "trigger_analysis_heal", "name": "context-verify-tools"},
-             "inputs": {"heal_needed": "$.get('cg_heal', False)",
-                        "health": "$.get('cg_health', {})",
-                        "flagged": "$.get('cg_flagged', [])",
-                        "heal_agent": "'%s'" % HEAL_AGENT_NAME,
-                        "belief": "$.get('cg_belief', {})",
-                        "max_heal_attempts": "$.get('max_heal_attempts', 3)",
-                        "max_fixtures_per_run": "$.get('max_fixtures_per_run', 5)"},
-             "outputs": {"cg_healed": "$"}})
+            {
+                "name": "heal",
+                "type": "connector",
+                "condition": "$.get('cg_heal', False) == True",
+                "connector": {"command": "trigger_analysis_heal", "name": "context-verify-tools"},
+                "inputs": {
+                    "heal_needed": "$.get('cg_heal', False)",
+                    "health": "$.get('cg_health', {})",
+                    "flagged": "$.get('cg_flagged', [])",
+                    "heal_agent": f"'{HEAL_AGENT_NAME}'",
+                    "belief": "$.get('cg_belief', {})",
+                    "max_heal_attempts": "$.get('max_heal_attempts', 3)",
+                    "max_fixtures_per_run": "$.get('max_fixtures_per_run', 5)",
+                },
+                "outputs": {"cg_healed": "$"},
+            }
+        )
     tasks += [
         # runs before save-health so it still reads the PREVIOUS reading for this
         # edge (transition detection) -- see notify_slack's docstring. Always runs
         # (no condition): it also fires the "recovered" message.
-        {"name": "notify", "type": "connector",
-         "connector": {"command": "notify_slack", "name": "context-verify-tools"},
-         "inputs": {"health": "$.get('cg_health', {})",
-                    "assessment": "$.get('cg_summary', {}).get('assessment','')",
-                    "healed": "$.get('cg_healed', {})",
-                    "belief": "$.get('cg_belief', {})",
-                    "narrative": "$.get('cg_investigation', {}).get('narrative', '')",
-                    "webhook_url": "$TEMP_CONTEXT_VARIABLE_SLACK_WEBHOOK_URL"},
-         "outputs": {"cg_notified": "$"}},
-        {"name": "save-health", "type": "document",
-         "config": {"action": "save", "embed-vector": False, "force-update": True},
-         "documents": {"context_graph_health": HVAL}},
+        {
+            "name": "notify",
+            "type": "connector",
+            "connector": {"command": "notify_slack", "name": "context-verify-tools"},
+            "inputs": {
+                "health": "$.get('cg_health', {})",
+                "assessment": "$.get('cg_summary', {}).get('assessment','')",
+                "healed": "$.get('cg_healed', {})",
+                "belief": "$.get('cg_belief', {})",
+                "narrative": "$.get('cg_investigation', {}).get('narrative', '')",
+                "webhook_url": "$TEMP_CONTEXT_VARIABLE_SLACK_WEBHOOK_URL",
+            },
+            "outputs": {"cg_notified": "$"},
+        },
+        {
+            "name": "save-health",
+            "type": "document",
+            "config": {"action": "save", "embed-vector": False, "force-update": True},
+            "documents": {"context_graph_health": HVAL},
+        },
     ]
-    return {"name": name, "title": title, "status": "active", "description": desc,
-            "context-variables": CTX_VARS, "inputs": {"limit": "$.get('limit', 200)"},
-            "outputs": {"health": "$.get('cg_health', {})",
-                        "assessment": "$.get('cg_summary', {}).get('assessment','')", "workflow-status": "'executed'"},
-            "tasks": tasks}
+    return {
+        "name": name,
+        "title": title,
+        "status": "active",
+        "description": desc,
+        "context-variables": CTX_VARS,
+        "inputs": {"limit": "$.get('limit', 200)"},
+        "outputs": {
+            "health": "$.get('cg_health', {})",
+            "assessment": "$.get('cg_summary', {}).get('assessment','')",
+            "workflow-status": "'executed'",
+        },
+        "tasks": tasks,
+    }
 
 
 def _link_workflow():
-    return {"name": "context-verify-link", "title": "Context Verify Link", "status": "active",
-            "description": "heal market->fixture linkability (deterministic + semantic recovery, then persist the links)",
-            "context-variables": CTX_VARS, "inputs": {"limit": "$.get('limit', 200)"},
-            "outputs": {"health": "$.get('cg_health', {})",
-                        "healed": "len($.get('cg_link', {}).get('matches', []))", "workflow-status": "'executed'"},
-            "tasks": [
-                {"name": "scan", "type": "connector", "connector": {"command": "scan_link", "name": "context-verify-tools"},
-                 "inputs": {"limit": "$.get('limit', 200)"},
-                 "outputs": {"cg_health": "$.get('health')", "cg_unresolved": "$.get('unresolved_sample')",
-                             "cg_fixtures": "$.get('fixture_universe')", "cg_market_index": "$.get('market_index')",
-                             "cg_fixture_index": "$.get('fixture_index')", "cg_det_links": "$.get('deterministic_links')"}},
-                {"name": "context-link-eval", "type": "prompt", "connector": GENAI,
-                 "inputs": {"_1-unresolved": "$.get('cg_unresolved', [])", "_2-fixtures": "$.get('cg_fixtures', [])"},
-                 "outputs": {"cg_link": "$"}},
-                # deterministic id-resolution: attach bwin_fixture_id + sport_event_id to the matches
-                {"name": "resolve-ids", "type": "connector", "connector": {"command": "resolve_link_ids", "name": "context-verify-tools"},
-                 "inputs": {"matches": "$.get('cg_link', {}).get('matches', [])",
-                            "deterministic_links": "$.get('cg_det_links', [])",
-                            "market_index": "$.get('cg_market_index', {})", "fixture_index": "$.get('cg_fixture_index', {})"},
-                 "outputs": {"cg_links": "$.get('links')", "cg_resolved": "$.get('resolved')",
-                             "cg_det_count": "$.get('deterministic')", "cg_sem_count": "$.get('semantic')",
-                             "cg_rejected": "$.get('rejected')"}},
-                {"name": "save-health", "type": "document",
-                 "config": {"action": "save", "embed-vector": False, "force-update": True},
-                 "documents": {"context_graph_health": LINKVAL}},
-                # self-heal: persist the recovered links back into the graph
-                {"name": "save-links", "type": "document",
-                 "config": {"action": "save", "embed-vector": False, "force-update": True},
-                 "documents": {"context_graph_links": HEALVAL}},
-            ]}
+    return {
+        "name": "context-verify-link",
+        "title": "Context Verify Link",
+        "status": "active",
+        "description": "heal market->fixture linkability (deterministic + semantic recovery, then persist the links)",
+        "context-variables": CTX_VARS,
+        "inputs": {"limit": "$.get('limit', 200)"},
+        "outputs": {
+            "health": "$.get('cg_health', {})",
+            "healed": "len($.get('cg_link', {}).get('matches', []))",
+            "workflow-status": "'executed'",
+        },
+        "tasks": [
+            {
+                "name": "scan",
+                "type": "connector",
+                "connector": {"command": "scan_link", "name": "context-verify-tools"},
+                "inputs": {"limit": "$.get('limit', 200)"},
+                "outputs": {
+                    "cg_health": "$.get('health')",
+                    "cg_unresolved": "$.get('unresolved_sample')",
+                    "cg_fixtures": "$.get('fixture_universe')",
+                    "cg_market_index": "$.get('market_index')",
+                    "cg_fixture_index": "$.get('fixture_index')",
+                    "cg_det_links": "$.get('deterministic_links')",
+                },
+            },
+            {
+                "name": "context-link-eval",
+                "type": "prompt",
+                "connector": GENAI,
+                "inputs": {
+                    "_1-unresolved": "$.get('cg_unresolved', [])",
+                    "_2-fixtures": "$.get('cg_fixtures', [])",
+                },
+                "outputs": {"cg_link": "$"},
+            },
+            # deterministic id-resolution: attach bwin_fixture_id + sport_event_id to the matches
+            {
+                "name": "resolve-ids",
+                "type": "connector",
+                "connector": {"command": "resolve_link_ids", "name": "context-verify-tools"},
+                "inputs": {
+                    "matches": "$.get('cg_link', {}).get('matches', [])",
+                    "deterministic_links": "$.get('cg_det_links', [])",
+                    "market_index": "$.get('cg_market_index', {})",
+                    "fixture_index": "$.get('cg_fixture_index', {})",
+                },
+                "outputs": {
+                    "cg_links": "$.get('links')",
+                    "cg_resolved": "$.get('resolved')",
+                    "cg_det_count": "$.get('deterministic')",
+                    "cg_sem_count": "$.get('semantic')",
+                    "cg_rejected": "$.get('rejected')",
+                },
+            },
+            {
+                "name": "save-health",
+                "type": "document",
+                "config": {"action": "save", "embed-vector": False, "force-update": True},
+                "documents": {"context_graph_health": LINKVAL},
+            },
+            # self-heal: persist the recovered links back into the graph
+            {
+                "name": "save-links",
+                "type": "document",
+                "config": {"action": "save", "embed-vector": False, "force-update": True},
+                "documents": {"context_graph_links": HEALVAL},
+            },
+        ],
+    }
 
 
 def _scan_src_for_tenant():
@@ -1037,76 +1178,168 @@ def _scan_src_for_tenant():
 
 
 def definitions():
-    tools = {"name": "context-verify-tools", "title": "Context Verify Tools", "status": "active",
-             "description": "deterministic edge scanners (analysis + odds + linkability)",
-             "filename": "context_verify.py", "filetype": "pyscript",
-             "filecontent": _scan_src_for_tenant() + "\n\n# --- embedded verbatim from belief.py (investigator) ---\n" + _belief_src(),
-             "commands": [{"name": "Scan", "value": "scan_edges"}, {"name": "ScanOdds", "value": "scan_odds"},
-                          {"name": "ScanLink", "value": "scan_link"}, {"name": "ResolveIds", "value": "resolve_link_ids"},
-                          {"name": "NotifySlack", "value": "notify_slack"},
-                          {"name": "TriggerAnalysisHeal", "value": "trigger_analysis_heal"},
-                          {"name": "Investigate", "value": "investigate_edge"}]}
-    evaluate = {"name": "context-verify-eval", "title": "Context Verify Eval", "type": "prompt", "status": "active",
-                "description": "edge-agnostic semantic lens over graph-health findings",
-                "instruction": EVAL_INSTR, "schema": EVAL_SCHEMA}
-    link_eval = {"name": "context-link-eval", "title": "Context Link Eval", "type": "prompt", "status": "active",
-                 "description": "semantic resolver for the market->fixture linkability edge",
-                 "instruction": LINK_INSTR, "schema": LINK_SCHEMA}
-    investigate_eval = {"name": "context-investigate-eval", "title": "Context Investigate Eval", "type": "prompt",
-                        "status": "active",
-                        "description": "narrates the investigator's belief state (code decides, LLM narrates)",
-                        "instruction": INVESTIGATE_INSTR, "schema": INVESTIGATE_SCHEMA}
-    wf_a = _audit_workflow("context-verify", "Context Verify", "audit the analysis<->fixture edge", "scan_edges",
-                            with_heal=bool(ANALYSIS_HEAL_WORKFLOW))
-    wf_o = _audit_workflow("context-verify-odds", "Context Verify Odds", "audit the odd<->market<->fixture edge", "scan_odds")
+    tools = {
+        "name": "context-verify-tools",
+        "title": "Context Verify Tools",
+        "status": "active",
+        "description": "deterministic edge scanners (analysis + odds + linkability)",
+        "filename": "context_verify.py",
+        "filetype": "pyscript",
+        "filecontent": _scan_src_for_tenant()
+        + "\n\n# --- embedded verbatim from belief.py (investigator) ---\n"
+        + _belief_src(),
+        "commands": [
+            {"name": "Scan", "value": "scan_edges"},
+            {"name": "ScanOdds", "value": "scan_odds"},
+            {"name": "ScanLink", "value": "scan_link"},
+            {"name": "ResolveIds", "value": "resolve_link_ids"},
+            {"name": "NotifySlack", "value": "notify_slack"},
+            {"name": "TriggerAnalysisHeal", "value": "trigger_analysis_heal"},
+            {"name": "Investigate", "value": "investigate_edge"},
+        ],
+    }
+    evaluate = {
+        "name": "context-verify-eval",
+        "title": "Context Verify Eval",
+        "type": "prompt",
+        "status": "active",
+        "description": "edge-agnostic semantic lens over graph-health findings",
+        "instruction": EVAL_INSTR,
+        "schema": EVAL_SCHEMA,
+    }
+    link_eval = {
+        "name": "context-link-eval",
+        "title": "Context Link Eval",
+        "type": "prompt",
+        "status": "active",
+        "description": "semantic resolver for the market->fixture linkability edge",
+        "instruction": LINK_INSTR,
+        "schema": LINK_SCHEMA,
+    }
+    investigate_eval = {
+        "name": "context-investigate-eval",
+        "title": "Context Investigate Eval",
+        "type": "prompt",
+        "status": "active",
+        "description": "narrates the investigator's belief state (code decides, LLM narrates)",
+        "instruction": INVESTIGATE_INSTR,
+        "schema": INVESTIGATE_SCHEMA,
+    }
+    wf_a = _audit_workflow(
+        "context-verify",
+        "Context Verify",
+        "audit the analysis<->fixture edge",
+        "scan_edges",
+        with_heal=bool(ANALYSIS_HEAL_WORKFLOW),
+    )
+    wf_o = _audit_workflow(
+        "context-verify-odds",
+        "Context Verify Odds",
+        "audit the odd<->market<->fixture edge",
+        "scan_odds",
+    )
     wf_l = _link_workflow()
     edge_workflows = [
-        {"name": "context-verify", "description": "analysis<->fixture", "inputs": {"limit": "$.get('limit', 200)"}, "outputs": {"health": "$.get('health', {})"}},
-        {"name": "context-verify-odds", "description": "odd<->market<->fixture", "inputs": {"limit": "$.get('limit', 200)"}, "outputs": {"health": "$.get('health', {})"}},
-        {"name": "context-verify-link", "description": "market->fixture linkability (heal)", "inputs": {"limit": "$.get('limit', 200)"}, "outputs": {"health": "$.get('health', {})"}},
+        {
+            "name": "context-verify",
+            "description": "analysis<->fixture",
+            "inputs": {"limit": "$.get('limit', 200)"},
+            "outputs": {"health": "$.get('health', {})"},
+        },
+        {
+            "name": "context-verify-odds",
+            "description": "odd<->market<->fixture",
+            "inputs": {"limit": "$.get('limit', 200)"},
+            "outputs": {"health": "$.get('health', {})"},
+        },
+        {
+            "name": "context-verify-link",
+            "description": "market->fixture linkability (heal)",
+            "inputs": {"limit": "$.get('limit', 200)"},
+            "outputs": {"health": "$.get('health', {})"},
+        },
     ]
-    runner = {"name": "context-verify-runner", "title": "Context Verify Runner", "status": "inactive", "scheduled": False,
-              "description": "on-demand executor — runs every edge audit + heal",
-              "context-agent": {"limit": "$.get('limit', 200)"}, "workflows": edge_workflows}
+    runner = {
+        "name": "context-verify-runner",
+        "title": "Context Verify Runner",
+        "status": "inactive",
+        "scheduled": False,
+        "description": "on-demand executor — runs every edge audit + heal",
+        "context-agent": {"limit": "$.get('limit', 200)"},
+        "workflows": edge_workflows,
+    }
     # self-evolving: a frequency sweep that keeps the graph healed as new data lands.
     # Created INACTIVE (shared pod) — set status:active + tune config-frequency to enable.
     # scheduled MUST be False: the platform dispatcher only fires scheduled=False agents
     # (scheduled=True is the cron path and, without a real cron, is silently never
     # dispatched) — same contract as loop-beat / surface-watch-beat.
-    beat = {"name": "context-verify-beat", "title": "Context Verify Beat", "status": "inactive", "scheduled": False,
-            "description": "continuous self-healing sweep of the context graph (set status:active to enable)",
-            "context": {"config-frequency": 60}, "context-agent": {"limit": "$.get('limit', 200)"},
-            "workflows": edge_workflows}
-    defs = [("connector", tools), ("prompt", evaluate), ("prompt", link_eval), ("prompt", investigate_eval),
-            ("workflow", wf_a), ("workflow", wf_o), ("workflow", wf_l), ("agent", runner), ("agent", beat)]
+    beat = {
+        "name": "context-verify-beat",
+        "title": "Context Verify Beat",
+        "status": "inactive",
+        "scheduled": False,
+        "description": "continuous self-healing sweep of the context graph (set status:active to enable)",
+        "context": {"config-frequency": 60},
+        "context-agent": {"limit": "$.get('limit', 200)"},
+        "workflows": edge_workflows,
+    }
+    defs = [
+        ("connector", tools),
+        ("prompt", evaluate),
+        ("prompt", link_eval),
+        ("prompt", investigate_eval),
+        ("workflow", wf_a),
+        ("workflow", wf_o),
+        ("workflow", wf_l),
+        ("agent", runner),
+        ("agent", beat),
+    ]
     if ANALYSIS_HEAL_WORKFLOW:
         # One async dispatch per fixture to heal: trigger_analysis_heal fires
         # agent/executor/<this> with {"fixture_id": ...} and the pod's own per-fixture
         # research workflow does the actual work server-side (fresh search + LLM +
         # doc update). Inactive/unscheduled -- executor-dispatched only.
-        heal_runner = {"name": HEAL_AGENT_NAME, "title": "Context Heal Runner", "status": "inactive",
-                       "scheduled": False,
-                       "description": "re-researches one fixture (dispatched by the analysis<->fixture heal)",
-                       "context-agent": {"fixture_id": "$.get('fixture_id')"},
-                       "workflows": [{"name": ANALYSIS_HEAL_WORKFLOW,
-                                      "description": "per-fixture research regeneration",
-                                      "inputs": {"fixture_id": "$.get('fixture_id')"},
-                                      "outputs": {"workflow-status": "$.get('workflow-status', 'executed')"}}]}
+        heal_runner = {
+            "name": HEAL_AGENT_NAME,
+            "title": "Context Heal Runner",
+            "status": "inactive",
+            "scheduled": False,
+            "description": "re-researches one fixture (dispatched by the analysis<->fixture heal)",
+            "context-agent": {"fixture_id": "$.get('fixture_id')"},
+            "workflows": [
+                {
+                    "name": ANALYSIS_HEAL_WORKFLOW,
+                    "description": "per-fixture research regeneration",
+                    "inputs": {"fixture_id": "$.get('fixture_id')"},
+                    "outputs": {"workflow-status": "$.get('workflow-status', 'executed')"},
+                }
+            ],
+        }
         defs.append(("agent", heal_runner))
     return defs
 
 
 def _run_once():
     print("\nRunning context-verify (all edges, async) ...")
-    _req("POST", "agent/executor/context-verify-runner",
-         {"context-agent": {"limit": 200}, "agent-config": {"delay": True}})
+    _req(
+        "POST",
+        "agent/executor/context-verify-runner",
+        {"context-agent": {"limit": 200}, "agent-config": {"delay": True}},
+    )
     seen = {}
     waited = 0
     while waited < 150 and len(seen) < 3:
         time.sleep(7)
         waited += 7
-        d = _req("POST", "document/search",
-                 {"filters": {"name": "context_graph_health"}, "sorters": ["created", -1], "page_size": 8}).get("data", [])
+        d = _req(
+            "POST",
+            "document/search",
+            {
+                "filters": {"name": "context_graph_health"},
+                "sorters": ["created", -1],
+                "page_size": 8,
+            },
+        ).get("data", [])
         for doc in d:
             v = doc.get("value") or {}
             edge = (v.get("health") or {}).get("edge")
@@ -1122,27 +1355,38 @@ def _run_once():
         if "recovered_by_semantic" in v:
             extra = f"  recovered by semantic: {v.get('recovered_by_semantic')} | orphans: {v.get('orphans')}"
         print(f"\n  edge       : {edge}")
-        print(f"  health     : {json.dumps({k: h[k] for k in h if k != 'edge'}, ensure_ascii=False)}")
+        print(
+            f"  health     : {json.dumps({k: h[k] for k in h if k != 'edge'}, ensure_ascii=False)}"
+        )
         if extra:
             print(extra)
-        print(f"  assessment : {v.get('assessment','')}")
+        print(f"  assessment : {v.get('assessment', '')}")
         bl = v.get("belief") or {}
         if bl.get("incident"):
             print(f"  investigator: {bl.get('explain', '')}")
-            print(f"  decision   : action={bl.get('action')} escalate={bl.get('escalate')} "
-                  f"{bl.get('escalate_reason') or ''}")
+            print(
+                f"  decision   : action={bl.get('action')} escalate={bl.get('escalate')} "
+                f"{bl.get('escalate_reason') or ''}"
+            )
             if v.get("investigation"):
                 print(f"  narrative  : {v.get('investigation')}")
     # self-heal: the persisted recovered links feeding the graph
-    hl = _req("POST", "document/search",
-              {"filters": {"name": "context_graph_links"}, "sorters": ["created", -1], "page_size": 1}).get("data", [])
+    hl = _req(
+        "POST",
+        "document/search",
+        {"filters": {"name": "context_graph_links"}, "sorters": ["created", -1], "page_size": 1},
+    ).get("data", [])
     if hl:
         hv = hl[0].get("value") or {}
         links = hv.get("links") or []
-        print(f"\n  >> self-heal: {hv.get('healed_count', len(links))} links persisted to context_graph_links "
-              f"({hv.get('orphan_count', 0)} orphans)")
+        print(
+            f"\n  >> self-heal: {hv.get('healed_count', len(links))} links persisted to context_graph_links "
+            f"({hv.get('orphan_count', 0)} orphans)"
+        )
         for lk in links[:3]:
-            print(f"       healed: {lk.get('bwin_fixture_id')} -> {lk.get('sport_event_id')}  ({lk.get('market')} -> {lk.get('fixture')})")
+            print(
+                f"       healed: {lk.get('bwin_fixture_id')} -> {lk.get('sport_event_id')}  ({lk.get('market')} -> {lk.get('fixture')})"
+            )
 
 
 def _replay():
@@ -1151,30 +1395,49 @@ def _replay():
     function the connector runs -- so the POC is demonstrable on any pod with history."""
     import importlib.util
     from email.utils import parsedate_to_datetime
+
     spec = importlib.util.spec_from_file_location("kit_belief", os.path.join(KIT_DIR, "belief.py"))
     belief = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(belief)
     edge = "analysis<->fixture"
     docs = []
     for page in range(1, 7):
-        d = _req("POST", "document/search", {"filters": {"name": "context_graph_health"},
-                                              "sorters": ["created", -1], "page": page,
-                                              "page_size": 100}).get("data", []) or []
+        d = (
+            _req(
+                "POST",
+                "document/search",
+                {
+                    "filters": {"name": "context_graph_health"},
+                    "sorters": ["created", -1],
+                    "page": page,
+                    "page_size": 100,
+                },
+            ).get("data", [])
+            or []
+        )
         docs += [x for x in d if ((x.get("value") or {}).get("health") or {}).get("edge") == edge]
         if len(d) < 100:
             break
 
     def _created(x):
-        try: return parsedate_to_datetime(x.get("created")).timestamp()
-        except Exception: return 0.0
+        try:
+            return parsedate_to_datetime(x.get("created")).timestamp()
+        except Exception:
+            return 0.0
+
     docs.sort(key=_created)
     heal_configured = bool(ANALYSIS_HEAL_WORKFLOW) or any(
-        ((x.get("value") or {}).get("healed") or {}).get("heal_count") for x in docs)
+        ((x.get("value") or {}).get("healed") or {}).get("heal_count") for x in docs
+    )
     beliefs = belief.replay([x.get("value") or {} for x in docs], edge, heal_configured, 3)
-    print(f"\n=== Investigator replay -- {edge} -- {len(docs)} scan(s) on {BASE} "
-          f"(heal_configured={heal_configured}) ===")
-    print(f"{'created (UTC)':20} {'broken':>6} {'heal':>4} {'stuck':>5}  {'most likely cause':28} {'p':>5}  "
-          f"{'action':10} esc  evidence")
+    print(
+        f"\n=== Investigator replay -- {edge} -- {len(docs)} scan(s) on {BASE} "
+        f"(heal_configured={heal_configured}) ==="
+    )
+    print(
+        f"{'created (UTC)':20} {'broken':>6} {'heal':>4} {'stuck':>5}  {'most likely cause':28} {'p':>5}  "
+        f"{'action':10} esc  evidence"
+    )
     for x, bl in zip(docs, beliefs):
         v = x.get("value") or {}
         h = v.get("health") or {}
@@ -1183,13 +1446,20 @@ def _replay():
         if not bl.get("incident"):
             print(f"{when:20} {h.get('broken_edges', 0):>6} {hc:>4} {'-':>5}  {'(clean)':28}")
             continue
-        ev = ",".join(e.split(" (", 1)[0].split("=", 1)[-1] for e in bl.get("evidence") or []) or "priors"
-        print(f"{when:20} {bl['broken']:>6} {hc:>4} {bl['stuck_rounds']:>5}  {bl.get('top', '?'):28} "
-              f"{bl.get('top_p', 0):>5.2f}  {bl['action']:10} {'YES' if bl['escalate'] else 'no ':4} {ev}")
+        ev = (
+            ",".join(e.split(" (", 1)[0].split("=", 1)[-1] for e in bl.get("evidence") or [])
+            or "priors"
+        )
+        print(
+            f"{when:20} {bl['broken']:>6} {hc:>4} {bl['stuck_rounds']:>5}  {bl.get('top', '?'):28} "
+            f"{bl.get('top_p', 0):>5.2f}  {bl['action']:10} {'YES' if bl['escalate'] else 'no ':4} {ev}"
+        )
     esc = [(x, bl) for x, bl in zip(docs, beliefs) if bl.get("escalate")]
     if esc:
         x, bl = esc[0]
-        print(f"\n  first escalation would have been at {str(x.get('created'))[5:25]}: {bl.get('escalate_reason')}")
+        print(
+            f"\n  first escalation would have been at {str(x.get('created'))[5:25]}: {bl.get('escalate_reason')}"
+        )
     if beliefs and beliefs[-1].get("incident"):
         print(f"\n  latest: {beliefs[-1].get('explain')}")
     elif docs:

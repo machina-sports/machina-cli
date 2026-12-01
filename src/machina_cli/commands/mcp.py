@@ -11,13 +11,11 @@ transport is decided by `mcp_session` (streamable HTTP at `/mcp`, legacy SSE at
 from `MCPConnectError.to_payload`.
 """
 
-import json
-
 import typer
 from rich.console import Console
 from rich.text import Text
 
-from machina_cli import mcp_session, ui
+from machina_cli import agent_mode, mcp_session, ui
 from machina_cli.commands.credentials import _mask_key
 from machina_cli.config import get_config, resolve_auth_token
 from machina_cli.mcp_session import MCPConnectError
@@ -64,7 +62,7 @@ def connection_payload(project_id: str, base_url: str, auth_header: str, probed:
 def fail(error: MCPConnectError, json_output: bool):
     """Emit a typed error (JSON envelope or console) and exit non-zero."""
     if json_output:
-        print(json.dumps(error.to_payload()))
+        agent_mode.write_json(error.to_payload())
     else:
         err(f"{error.message}.")
         if error.url:
@@ -176,7 +174,7 @@ def url(
             name: (value if reveal else _mask_key(value)) for name, value in headers.items()
         }
     if json_output:
-        print(json.dumps(payload))
+        agent_mode.write_json(payload)
         return
 
     console.print(f"[bold]MCP URL:[/bold] {payload['url']}")
@@ -265,31 +263,29 @@ def tools(
             )
         detail = match.model_dump(by_alias=True, exclude_none=True, mode="json")
         if json_output:
-            print(json.dumps({"schema": TOOLS_SCHEMA, **connection, "tool": detail}))
+            agent_mode.write_json({"schema": TOOLS_SCHEMA, **connection, "tool": detail})
             return
         console.print(f"[bold]{match.name}[/bold]" + (f"  {match.title}" if match.title else ""))
         if match.description:
             console.print(Text(match.description))
         console.print("\n[bold]Input schema[/bold]")
-        console.print_json(json.dumps(match.inputSchema or {}))
+        agent_mode.write_json(match.inputSchema or {})
         if match.outputSchema:
             console.print("\n[bold]Output schema[/bold]")
-            console.print_json(json.dumps(match.outputSchema))
+            agent_mode.write_json(match.outputSchema)
         return
 
     selected = [tool for tool in served if not search or _matches(tool, search)]
     if json_output:
-        print(
-            json.dumps(
-                {
-                    "schema": TOOLS_SCHEMA,
-                    **connection,
-                    "search": search,
-                    "total": len(served),
-                    "count": len(selected),
-                    "tools": [_compact(tool) for tool in selected],
-                }
-            )
+        agent_mode.write_json(
+            {
+                "schema": TOOLS_SCHEMA,
+                **connection,
+                "search": search,
+                "total": len(served),
+                "count": len(selected),
+                "tools": [_compact(tool) for tool in selected],
+            }
         )
         return
 

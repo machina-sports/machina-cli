@@ -2,6 +2,7 @@
 
 import typer
 
+from machina_cli import agent_mode
 from machina_cli.client import MachinaClient
 from machina_cli.config import get_config, set_config
 from machina_cli.theme import err, ok, warn
@@ -86,6 +87,7 @@ def create(
     slug: str | None = typer.Option(
         None, "--slug", "-s", help="Project slug (auto-generated if omitted)"
     ),
+    json_output: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
 ):
     """Create a new project."""
     client = MachinaClient()
@@ -94,7 +96,7 @@ def create(
         org_id = get_config("default_organization_id")
     if not org_id:
         err("No organization specified. Use --org or set default with `machina org use`.")
-        raise typer.Exit(1)
+        raise typer.Exit(agent_mode.EXIT_USAGE)
 
     if not slug:
         slug_result = client.post("project/generate-slug", {"name": name})
@@ -111,16 +113,30 @@ def create(
     )
 
     proj_id = result.get("data", {}).get("id", "")
+    made_default = not get_config("default_project_id")
+    if made_default:
+        set_config("default_project_id", proj_id)
+    if json_output:
+        agent_mode.write_json(
+            {
+                "id": proj_id,
+                "name": name,
+                "slug": slug,
+                "organization_id": org_id,
+                "set_as_default": made_default,
+            }
+        )
+        return
     ok("Project created", detail=f"{name} (ID: {proj_id})")
 
-    if not get_config("default_project_id"):
-        set_config("default_project_id", proj_id)
+    if made_default:
         console.print("Set as default project.")
 
 
 @app.command()
 def use(
     project_id: str = typer.Argument(..., help="Project ID to set as default"),
+    json_output: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
 ):
     """Set default project."""
     previous = get_config("default_project_id")
@@ -137,6 +153,7 @@ def use(
         )
 
     # Try to resolve project name for display and shell prompt
+    name = ""
     try:
         client = MachinaClient()
         result = client.post(
@@ -153,12 +170,14 @@ def use(
                 name = proj.get("project_name", "")
                 if name:
                     set_config("default_project_name", name)
-                console.print(f"Default project set to [bold]{name or project_id}[/bold]")
-                return
+                break
     except Exception:
         pass
 
-    console.print(f"Default project set to [bold]{project_id}[/bold]")
+    if json_output:
+        agent_mode.write_json({"default_project_id": project_id, "name": name or None})
+        return
+    console.print(f"Default project set to [bold]{name or project_id}[/bold]")
 
 
 @app.command()
@@ -173,7 +192,7 @@ def status(
         org_id = get_config("default_organization_id")
     if not org_id:
         err("No organization specified. Use --org or set default with `machina org use`.")
-        raise typer.Exit(1)
+        raise typer.Exit(agent_mode.EXIT_USAGE)
 
     result = client.get(f"organization/{org_id}/api-status")
     data = result.get("data", {})

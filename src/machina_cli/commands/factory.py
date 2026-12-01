@@ -12,12 +12,12 @@ Examples:
     machina factory list
 """
 
-import json as json_lib
 import time
 
 import typer
 from rich.panel import Panel
 
+from machina_cli import agent_mode
 from machina_cli.factory_client import FactoryClient
 from machina_cli.theme import err, warn
 from machina_cli.ui import cell, console, datetime_cell, make_table, status_cell
@@ -105,7 +105,7 @@ def run(
     job_id = result.get("projectId") or result.get("jobId") or result.get("id", "")
 
     if json_output:
-        console.print_json(json_lib.dumps(result, default=str))
+        agent_mode.write_json(result)
         return
 
     console.print(
@@ -133,7 +133,7 @@ def status(
     chain = client.get(f"/c/api/jobs/{job_id}/chain")
 
     if json_output:
-        console.print_json(json_lib.dumps(chain, default=str))
+        agent_mode.write_json(chain)
         return
 
     _render_chain(chain)
@@ -258,7 +258,7 @@ def list_jobs(
     recent = client.get("/c/api/projects/recent").get("projects", [])
 
     if json_output:
-        console.print_json(json_lib.dumps({"active": active, "recent": recent}, default=str))
+        agent_mode.write_json({"active": active, "recent": recent})
         return
 
     if not active and not recent:
@@ -307,7 +307,7 @@ def whoami(
     me = client.get("/c/api/me")
 
     if json_output:
-        console.print_json(json_lib.dumps(me, default=str))
+        agent_mode.write_json(me)
         return
 
     # Recognized if Factory returned a uid (session) or an org (api-key).

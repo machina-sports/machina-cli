@@ -2,6 +2,20 @@
 
 All notable changes to machina-cli are documented here.
 
+## [Unreleased]
+
+The CLI becomes usable by an agent with nobody at the terminal. See "Using the CLI from an agent or a script" in the README.
+
+### Added
+- **`--json` is a contract, not just a format.** With `--json`, `-j` or `MACHINA_OUTPUT=json`, stdout carries JSON only (human lines move to stderr), every command answers in JSON, and failures that printed nothing parseable now print an error envelope with `type`, `message`, `detail` and the `fix` command. Every command accepts `--json`; the ones with nothing structured to return answer `{"ok": true, "messages": [...]}`.
+- `config set`, `org use`, `org create`, `project use`, `project create`, `credentials generate` and `credentials revoke` take `--json` and report what they changed.
+- `machina login` / `machina auth login` take `--browser` to open the browser sign-in even without a terminal.
+
+### Changed
+- **Not signed in exits with 77** (was 1), in both modes, so a script can tell it from a server failure. Missing `--org`/`--project` on `project create` and `credentials generate` exits with 2. The full table is in the README.
+- **No command waits for input without a terminal.** `login` without `--api-key` fails with exit 2 instead of waiting for a browser, `--with-credentials` without `--username`/`--password` names them, a `delete` without `--yes` names it, and `machina login` no longer opens the interactive session when there is no terminal.
+- `--json` output that was pretty-printed and coloured by Rich (`get` commands, `org usage`, `factory`, `mcp`) is now compact JSON, one document per line.
+
 ## [0.12.0] - 2026-11-25
 
 Finishes the 0.11.0 rebrand: the chart primitives it shipped are now actually drawn, and the three naming questions it left open are resolved — without renaming anything.

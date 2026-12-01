@@ -7,7 +7,7 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.text import Text
 
-from machina_cli import mcp_session
+from machina_cli import agent_mode, mcp_session
 from machina_cli.commands import agent as agent_cmd
 from machina_cli.commands import template
 from machina_cli.commands import workflow as workflow_cmd
@@ -361,9 +361,7 @@ def _remote(project_id, json_output, timeout, work):
 
 
 def _print_json(payload: dict):
-    import json
-
-    print(json.dumps(payload, default=str))
+    agent_mode.write_json(payload)
 
 
 @app.command("show")

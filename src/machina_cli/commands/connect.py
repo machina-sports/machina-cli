@@ -6,14 +6,13 @@ the caller's auth token so the agent can register the server without a hand-past
 URL. The token is masked by default; pass --reveal (or --json --reveal) to emit it.
 """
 
-import json
 import re
 
 from rich.console import Console
 
 # Single source of truth for the MCP connection contract and its JSON schema
 # (see mcp.py / mcp_session.py).
-from machina_cli import mcp_session
+from machina_cli import agent_mode, mcp_session
 from machina_cli.client import MachinaClient
 from machina_cli.commands.credentials import _mask_key
 from machina_cli.commands.mcp import connection_payload, probe_or_fail, resolve_base_url
@@ -138,7 +137,7 @@ def run(
                 "durable": durable,
             }
         )
-        print(json.dumps(payload))
+        agent_mode.write_json(payload)
         return
 
     shown = token if reveal else _mask_key(token)

@@ -429,6 +429,37 @@ machina workflow list --json | jq '.[].name'  # Pipe to jq
 machina agent list -p <other-project-id>   # Different project
 ```
 
+## Using the CLI from an agent or a script
+
+Pass `--json` (or `-j`), or set `MACHINA_OUTPUT=json`, and every command follows the same contract:
+
+- **Stdout holds JSON only.** A command with a result prints it as one JSON document; status lines, tables and hints go to stderr.
+- **Every command answers in JSON**, including the ones with nothing structured to return and every failure:
+
+  ```json
+  {"ok": true, "command": "auth logout", "messages": [{"level": "ok", "message": "Local credentials cleared."}]}
+  {"ok": false, "command": "workflow list", "exit_code": 77,
+   "error": {"type": "auth_required", "message": "Not authenticated.", "detail": null, "fix": "machina login"}}
+  ```
+
+  `error.type` is `usage`, `auth_required`, `interrupted` or `error`.
+- **Nothing waits for input.** Without a terminal, a command that would prompt fails with exit code 2 and names the flag to pass instead:
+  - `machina login` needs `--api-key <key>` (or `MACHINA_API_KEY`); `--browser` opens the browser sign-in and waits for it anyway.
+  - `--with-credentials` needs `--username` and `--password`.
+  - `delete` commands need `--yes`.
+- `machina sports …` passes through to the sports-skills CLI, which prints JSON on its own.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | Success. For `workflow run`, `agent run` and `skills run` / `skills result`: the run completed. |
+| `1` | The command or the run failed: API error, not found, network. |
+| `2` | Usage error: unknown or missing flag or argument, or input that needs a terminal (the message names the flag). For run commands, also: the run ended `partial`. |
+| `3` | Run commands only: the outcome is unknown (still running, or could not be confirmed). |
+| `77` | Not signed in. Sign in with `machina login --api-key <key>` or set `MACHINA_API_KEY`. |
+| `130` | Interrupted. |
+
 ## Configuration
 
 Config is stored in `~/.machina/config.json`:

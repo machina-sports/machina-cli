@@ -15,7 +15,6 @@ look of the CLI has one definition. New code can import either; prefer
 
 from __future__ import annotations
 
-import json
 import math
 from collections.abc import Mapping
 from datetime import datetime
@@ -25,7 +24,7 @@ from typing import Any
 import typer
 from rich.text import Text
 
-from machina_cli import theme
+from machina_cli import agent_mode, theme
 from machina_cli.theme import (
     ACCENT,
     DIM,
@@ -78,8 +77,11 @@ __all__ = [
 
 
 def emit_json(value: Any) -> None:
-    """Write one machine-readable JSON document, with no Rich decoration."""
-    typer.echo(json.dumps(value, ensure_ascii=False, default=str))
+    """Write one machine-readable JSON document, with no Rich decoration.
+
+    Under ``--json`` this is the only path to stdout; see :mod:`machina_cli.agent_mode`.
+    """
+    agent_mode.write_json(value)
 
 
 def extract_collection(payload: Any) -> list[dict[str, Any]]:

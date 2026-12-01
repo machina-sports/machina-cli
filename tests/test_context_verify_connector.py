@@ -57,7 +57,11 @@ def connector():
         controller.document_search = store.document_search
         document.controller = controller
         core.document = document
-        for name, mod in (("core", core), ("core.document", document), ("core.document.controller", controller)):
+        for name, mod in (
+            ("core", core),
+            ("core.document", document),
+            ("core.document.controller", controller),
+        ):
             installed.setdefault(name, sys.modules.get(name))
             sys.modules[name] = mod
         namespace: dict = {}
@@ -139,7 +143,9 @@ def test_heal_is_only_handed_team_determined_fixtures(connector):
     mixed = by_analysis[MIXED.lower()[:20]]
     assert mixed["fixture_ids"] == ["sr:sport_event:7"]  # Colombia vs Ghana only
     assert mixed["undetermined_ids"] == ["sr:sport_event:5", "sr:sport_event:6"]
-    assert all(SLOT.lower()[:20] != f["analysis"][:20] for f in flagged)  # slot-only group never flagged
+    assert all(
+        SLOT.lower()[:20] != f["analysis"][:20] for f in flagged
+    )  # slot-only group never flagged
 
 
 def test_placeholder_rule_mirrors_the_coverage_controller(connector):
@@ -152,37 +158,74 @@ def test_placeholder_rule_mirrors_the_coverage_controller(connector):
 
 
 def test_status_less_fixtures_are_live_and_counted_as_unknown(connector):
-    docs = [fixture("sr:sport_event:1", "Spain", "Austria", SPAIN, status=""),
-            fixture("sr:sport_event:2", "USA", "Bosnia and Herzegovina", SPAIN, status="")]
+    docs = [
+        fixture("sr:sport_event:1", "Spain", "Austria", SPAIN, status=""),
+        fixture("sr:sport_event:2", "USA", "Bosnia and Herzegovina", SPAIN, status=""),
+    ]
     h = connector(docs)["scan_edges"]({"params": {"limit": 200}})["data"]["health"]
     assert h["broken_edges"] == 1 and h["live_ids"] == 2 and h["unknown_status_ids"] == 2
 
 
 def test_investigate_edge_runs_the_embedded_investigator(connector):
     ns = connector([])  # no health history -> priors only
-    health = {"edge": "analysis<->fixture", "broken_edges": 3, "live_groups": 2, "batch_groups": 2,
-              "live_ids": 5, "unknown_status_ids": 0}
-    out = ns["investigate_edge"]({"params": {"health": health, "flagged": [], "heal_agent": "context-heal-runner",
-                                             "max_heal_attempts": 3}})
+    health = {
+        "edge": "analysis<->fixture",
+        "broken_edges": 3,
+        "live_groups": 2,
+        "batch_groups": 2,
+        "live_ids": 5,
+        "unknown_status_ids": 0,
+    }
+    out = ns["investigate_edge"](
+        {
+            "params": {
+                "health": health,
+                "flagged": [],
+                "heal_agent": "context-heal-runner",
+                "max_heal_attempts": 3,
+            }
+        }
+    )
     b = out["data"]["belief"]
     assert b["incident"] is True and b["heal_configured"] is True
     assert b["top"] == "pipeline_batch_inheritance"
     assert [e.split(" (")[0] for e in b["evidence"]] == ["status=known_live", "batch=signature"]
     assert b["action"] == "heal" and b["escalate"] is False
     # detect-only pod: heal_agent is the empty DSL literal
-    out = ns["investigate_edge"]({"params": {"health": health, "flagged": [], "heal_agent": "", "max_heal_attempts": 3}})
-    assert out["data"]["belief"]["heal_configured"] is False and out["data"]["belief"]["escalate"] is True
+    out = ns["investigate_edge"](
+        {"params": {"health": health, "flagged": [], "heal_agent": "", "max_heal_attempts": 3}}
+    )
+    assert (
+        out["data"]["belief"]["heal_configured"] is False
+        and out["data"]["belief"]["escalate"] is True
+    )
 
 
 def test_investigate_edge_reads_only_this_edges_history(connector):
     def health_doc(edge, broken, heal=0):
-        return {"name": "context_graph_health", "created": "Sun, 28 Jun 2026 12:00:00 GMT",
-                "value": {"health": {"edge": edge, "broken_edges": broken}, "healed": {"heal_count": heal},
-                          "flagged": [{"fixture_ids": ["sr:sport_event:1"]}]}}
-    ns = connector([health_doc("analysis<->fixture", 3, heal=5), health_doc("odd<->market<->fixture", 9)])
+        return {
+            "name": "context_graph_health",
+            "created": "Sun, 28 Jun 2026 12:00:00 GMT",
+            "value": {
+                "health": {"edge": edge, "broken_edges": broken},
+                "healed": {"heal_count": heal},
+                "flagged": [{"fixture_ids": ["sr:sport_event:1"]}],
+            },
+        }
+
+    ns = connector(
+        [health_doc("analysis<->fixture", 3, heal=5), health_doc("odd<->market<->fixture", 9)]
+    )
     health = {"edge": "analysis<->fixture", "broken_edges": 3}
-    b = ns["investigate_edge"]({"params": {"health": health, "flagged": [{"fixture_ids": ["sr:sport_event:1"]}],
-                                          "heal_agent": "context-heal-runner"}})["data"]["belief"]
+    b = ns["investigate_edge"](
+        {
+            "params": {
+                "health": health,
+                "flagged": [{"fixture_ids": ["sr:sport_event:1"]}],
+                "heal_agent": "context-heal-runner",
+            }
+        }
+    )["data"]["belief"]
     assert b["stuck_rounds"] == 1
     labels = [e.split(" (")[0] for e in b["evidence"]]
     assert "progress=stuck_1" in labels and "new_groups=same_set" in labels
@@ -191,23 +234,43 @@ def test_investigate_edge_reads_only_this_edges_history(connector):
 def test_trigger_analysis_heal_honours_the_investigator_and_the_config(connector):
     ns = connector([])
     heal = ns["trigger_analysis_heal"]
-    base = {"heal_needed": True, "health": {"edge": "analysis<->fixture", "broken_edges": 3},
-            "flagged": [{"fixture_ids": ["sr:sport_event:7"]}]}
+    base = {
+        "heal_needed": True,
+        "health": {"edge": "analysis<->fixture", "broken_edges": 3},
+        "flagged": [{"fixture_ids": ["sr:sport_event:7"]}],
+    }
     # not configured (empty DSL literal) -> nothing dispatched
     assert heal({"params": {**base, "heal_agent": ""}})["data"]["skipped"] == "heal not configured"
     # the investigator said skip -> nothing dispatched, and the reason is carried
-    out = heal({"params": {**base, "heal_agent": "context-heal-runner",
-                           "belief": {"action": "skip_heal", "explain": "likely not a live defect"}}})
+    out = heal(
+        {
+            "params": {
+                **base,
+                "heal_agent": "context-heal-runner",
+                "belief": {"action": "skip_heal", "explain": "likely not a live defect"},
+            }
+        }
+    )
     assert out["data"]["heal_count"] == 0 and out["data"]["belief_action"] == "skip_heal"
     assert "likely not a live defect" in out["data"]["skipped"]
     # clean edge -> nothing to do
-    assert heal({"params": {**base, "heal_needed": False, "heal_agent": "x"}})["data"]["skipped"] == "edge is clean"
+    assert (
+        heal({"params": {**base, "heal_needed": False, "heal_agent": "x"}})["data"]["skipped"]
+        == "edge is clean"
+    )
 
 
 def test_stuck_heal_attempts_walks_the_trail(connector):
     def health_doc(broken, heal):
-        return {"name": "context_graph_health", "created": "x",
-                "value": {"health": {"edge": "analysis<->fixture", "broken_edges": broken}, "healed": {"heal_count": heal}}}
+        return {
+            "name": "context_graph_health",
+            "created": "x",
+            "value": {
+                "health": {"edge": "analysis<->fixture", "broken_edges": broken},
+                "healed": {"heal_count": heal},
+            },
+        }
+
     ns = connector([health_doc(13, 5), health_doc(13, 5), health_doc(0, 0)])  # newest first
     assert ns["_stuck_heal_attempts"](13) == 2
     ns = connector([health_doc(7, 5), health_doc(10, 5), health_doc(13, 5)])
@@ -216,9 +279,14 @@ def test_stuck_heal_attempts_walks_the_trail(connector):
 
 # --- odd<->market<->fixture: the investigator's evidence fields -----------------------------
 
+
 def market(bid, options, market_type="match_winner", updated="Tue, 08 Sep 2026 12:00:00 GMT"):
-    return {"name": "entain-markets-tier3", "created": updated, "updated": updated,
-            "value": {"bwin_fixture_id": bid, "markets_tier3": {market_type: {"options": options}}}}
+    return {
+        "name": "entain-markets-tier3",
+        "created": updated,
+        "updated": updated,
+        "value": {"bwin_fixture_id": bid, "markets_tier3": {market_type: {"options": options}}},
+    }
 
 
 def opt(fid, home, away):
@@ -226,11 +294,16 @@ def opt(fid, home, away):
 
 
 MARKETS = [
-    market("2:1", [opt("2:1", "Spain", "Austria")]),                                  # consistent
-    market("2:2", [opt("2:99", "Brazil", "Ghana")]),                                   # id-only mismatch
-    market("2:3", [opt("2:3", "USA", "Bosnia"), opt("2:4", "Egypt", "Australia")]),    # merged content
-    market("2:5", [opt("2:5", "Copa do Mundo 2026", "Campeão"), opt("2:6", "Copa do Mundo 2026", "Campeão")],
-           market_type="outright_winner"),                                             # outright-like
+    market("2:1", [opt("2:1", "Spain", "Austria")]),  # consistent
+    market("2:2", [opt("2:99", "Brazil", "Ghana")]),  # id-only mismatch
+    market(
+        "2:3", [opt("2:3", "USA", "Bosnia"), opt("2:4", "Egypt", "Australia")]
+    ),  # merged content
+    market(
+        "2:5",
+        [opt("2:5", "Copa do Mundo 2026", "Campeão"), opt("2:6", "Copa do Mundo 2026", "Campeão")],
+        market_type="outright_winner",
+    ),  # outright-like
 ]
 
 
@@ -244,13 +317,17 @@ def test_scan_odds_emits_mismatch_kind_market_kind_and_refresh_age(connector):
     flagged = {f["declared_fixture"]: f for f in out["data"]["flagged"]}
     assert flagged["2:2"]["id_only"] is True and flagged["2:2"]["fixture_ids"] == ["2:2"]
     assert flagged["2:3"]["id_only"] is False and flagged["2:3"]["outright_like"] is False
-    assert flagged["2:5"]["outright_like"] is True and flagged["2:5"]["market_types"] == ["outright_winner"]
+    assert flagged["2:5"]["outright_like"] is True and flagged["2:5"]["market_types"] == [
+        "outright_winner"
+    ]
 
 
 def test_scan_odds_feeds_the_odds_catalog(connector):
     ns = connector(MARKETS)
     health = ns["scan_odds"]({"params": {"limit": 200}})["data"]["health"]
-    b = ns["investigate_edge"]({"params": {"health": health, "flagged": [], "heal_agent": ""}})["data"]["belief"]
+    b = ns["investigate_edge"]({"params": {"health": health, "flagged": [], "heal_agent": ""}})[
+        "data"
+    ]["belief"]
     assert b["incident"] is True and b["heal_configured"] is False
     labels = [e.split(" (")[0] for e in b["evidence"]]
     # 1/3 id-only and 1/3 outright-like are minorities: content mismatch on match markets

@@ -437,13 +437,16 @@ from .project_client import ProjectClient
 RUNNER = "harness-runner"
 SESSION_TYPE = "harness_session"
 
+
 class HarnessClient:
     def __init__(self) -> None:
-        self._pc = ProjectClient()                      # mesmo auth/URL de agent/workflow
+        self._pc = ProjectClient()  # mesmo auth/URL de agent/workflow
 
     def _exec(self, op: str, **ctx) -> dict:
-        body = {"context-agent": {"op": op, **{k: v for k, v in ctx.items() if v is not None}},
-                "agent-config": {"delay": True}}        # async; durabilidade é do runner
+        body = {
+            "context-agent": {"op": op, **{k: v for k, v in ctx.items() if v is not None}},
+            "agent-config": {"delay": True},
+        }  # async; durabilidade é do runner
         return self._pc.post(f"agent/executor/{RUNNER}", json=body)["data"]
 
     def start(self, prompt: str, persona_agent: str) -> dict:
@@ -477,18 +480,24 @@ app = typer.Typer(help="Durable agentic turn loop (harness)")
 console = Console()
 TERMINAL = {"completed", "failed", "paused"}
 
+
 @app.command()
-def run(prompt: str, agent: str = typer.Option("research-agent", "--agent", "-a"),
-        watch: bool = typer.Option(False, "--watch", "-w")):
+def run(
+    prompt: str,
+    agent: str = typer.Option("research-agent", "--agent", "-a"),
+    watch: bool = typer.Option(False, "--watch", "-w"),
+):
     res = HarnessClient().start(prompt, agent)
     sid = res.get("session_id") or res.get("agent_run_id")
     console.print(f"[green]session[/] {sid}")
     if watch:
         _watch(sid)
 
+
 @app.command()
 def watch(session_id: str):
     _watch(session_id)
+
 
 def _watch(session_id: str, interval: int = 3, timeout: int = 1800):
     hc, elapsed, seen = HarnessClient(), 0, 0
@@ -496,25 +505,36 @@ def _watch(session_id: str, interval: int = 3, timeout: int = 1800):
         while elapsed < timeout:
             sess = hc.get_session(session_id) or {}
             entries = sess.get("entries", [])
-            for e in entries[seen:]:                     # render só o que é novo (estilo logs --follow)
-                console.print(f"[dim]turn {e.get('turn')}[/] {e.get('role')}: {e.get('content','')}")
+            for e in entries[seen:]:  # render só o que é novo (estilo logs --follow)
+                console.print(
+                    f"[dim]turn {e.get('turn')}[/] {e.get('role')}: {e.get('content', '')}"
+                )
             seen = len(entries)
             if sess.get("status") in TERMINAL:
-                console.print(f"[bold]{sess.get('status')}[/] · {sess.get('turn')} turns"); return
-            time.sleep(interval); elapsed += interval
+                console.print(f"[bold]{sess.get('status')}[/] · {sess.get('turn')} turns")
+                return
+            time.sleep(interval)
+            elapsed += interval
+
 
 @app.command()
 def say(session_id: str, message: str):
-    HarnessClient().say(session_id, message); console.print("[green]queued[/]")
+    HarnessClient().say(session_id, message)
+    console.print("[green]queued[/]")
+
 
 @app.command()
 def stop(session_id: str):
-    HarnessClient().stop(session_id); console.print("[yellow]stopped[/]")
+    HarnessClient().stop(session_id)
+    console.print("[yellow]stopped[/]")
+
 
 @app.command()
 def sessions():
     for s in HarnessClient().list_sessions():
-        console.print(f"{s.get('session_id')}  {s.get('status'):10} turn={s.get('turn')}  {s.get('persona_agent')}")
+        console.print(
+            f"{s.get('session_id')}  {s.get('status'):10} turn={s.get('turn')}  {s.get('persona_agent')}"
+        )
 ```
 
 Registrar em `main.py`: `app.add_typer(harness.app, name="harness")` (+ alias

@@ -25,6 +25,7 @@ from collections.abc import Iterator
 import httpx
 from rich.console import Console
 
+from machina_cli import agent_mode
 from machina_cli.config import (
     _is_jwt_expired,
     get_config,
@@ -93,7 +94,7 @@ class FactoryClient:
         if not (self.session_token or self.api_key):
             err("Factory requires a studio session.")
             fix("authenticate in the browser with", "machina login")
-            raise SystemExit(1)
+            raise SystemExit(agent_mode.EXIT_AUTH)
 
         # session mode wins when both are present: it carries the real user
         # identity (uid) so jobs are owned by you, not just the project.
