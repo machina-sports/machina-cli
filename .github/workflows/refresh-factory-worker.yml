@@ -1,0 +1,59 @@
+name: Refresh Factory worker
+
+# Restart the machina-factory worker so it runs the CLI that was just released.
+#
+# The worker bakes machina-cli into its image and reinstalls it from this
+# repository's `main` on every boot (refreshMachinaCli in
+# machina-factory-customer apps/api/src/worker.ts). A release therefore reaches
+# Factory only when the worker restarts, so this forces a new deployment of the
+# worker service: same task-definition revision, same image, fresh boot.
+#
+# Called by release.yml after PyPI. Also runs by hand (Actions tab) to move the
+# worker onto `main` without a release.
+#
+# Auth: GitHub OIDC into machina-factory-cli-release-restart, which may only
+# UpdateService/DescribeServices on the worker service and is assumable only
+# from this repository's `v*` tags and `main`. It is created by
+# infra/aws/cli-release-restart-bootstrap.sh in machina-factory-customer.
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: refresh-factory-worker
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+  CLUSTER: machina-factory-cluster
+  SERVICE: machina-factory-worker
+
+jobs:
+  restart:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Assume the restart role
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::677276098343:role/machina-factory-cli-release-restart
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Force a new deployment of the worker
+        run: |
+          aws ecs update-service --cluster "$CLUSTER" --service "$SERVICE" \
+            --force-new-deployment \
+            --query 'service.deployments[?status==`PRIMARY`].[id,taskDefinition,desiredCount]' \
+            --output text
+
+      - name: Wait for the new tasks to settle
+        run: |
+          aws ecs wait services-stable --cluster "$CLUSTER" --services "$SERVICE"
+          aws ecs describe-services --cluster "$CLUSTER" --services "$SERVICE" \
+            --query 'services[0].{running:runningCount,desired:desiredCount,deployments:length(deployments)}' \
+            --output table
