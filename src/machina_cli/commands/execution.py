@@ -4,6 +4,7 @@ import typer
 from rich.panel import Panel
 from rich.syntax import Syntax
 
+from machina_cli import agent_mode
 from machina_cli.execution_outcome import agent_outcome, get_workflow_run, workflow_outcome
 from machina_cli.project_client import ProjectClient
 from machina_cli.theme import warn
@@ -54,7 +55,7 @@ def get_execution(
         import json
 
         payload = {**data, "outcome": agent_outcome(data)} if isinstance(data, dict) else data
-        console.print_json(json.dumps(payload, default=str))
+        agent_mode.write_json(payload)
         return
 
     if not data or not isinstance(data, dict):
@@ -144,7 +145,7 @@ def _get_workflow_run(client: ProjectClient, run_id: str, json_output: bool):
     run = get_workflow_run(client, run_id)
     outcome = workflow_outcome(run)
     if json_output:
-        console.print_json(json.dumps({**run, "outcome": outcome}, default=str))
+        agent_mode.write_json({**run, "outcome": outcome})
         return
     if not run:
         warn("No execution data found.")

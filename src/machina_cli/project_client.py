@@ -14,6 +14,7 @@ import os
 import httpx
 from rich.console import Console
 
+from machina_cli import agent_mode
 from machina_cli.client import MachinaClient
 from machina_cli.config import (
     _clear_credential,
@@ -196,7 +197,7 @@ class ProjectClient:
             if not token:
                 err("Not authenticated.")
                 fix("sign in with", "machina login")
-                raise SystemExit(1)
+                raise SystemExit(agent_mode.EXIT_AUTH)
             err("No project selected.")
             fix("select one with", "machina project use <id>")
             raise SystemExit(1)

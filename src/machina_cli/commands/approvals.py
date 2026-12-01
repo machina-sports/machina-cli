@@ -8,10 +8,10 @@ Studio, MCP) shares the same logic — the CLI is deliberately thin.
 """
 
 import getpass
-import json as json_lib
 
 import typer
 
+from machina_cli import agent_mode
 from machina_cli.project_client import ProjectClient
 from machina_cli.theme import err, ok
 from machina_cli.ui import (
@@ -119,7 +119,7 @@ def _resolve(request_id: str, decision: str, project_id: str | None, json_output
     )
     data = result.get("data") or {}
     if json_output:
-        console.print_json(json_lib.dumps(data, default=str))
+        agent_mode.write_json(data)
         return
     resolved = data.get("resolved")
     dispatch = data.get("dispatch") or {}

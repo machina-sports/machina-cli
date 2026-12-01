@@ -1,11 +1,10 @@
 """Deployment management commands."""
 
-import json
-
 import typer
 from rich.console import Console
 from rich.panel import Panel
 
+from machina_cli import agent_mode
 from machina_cli.client import MachinaClient
 from machina_cli.config import get_config
 from machina_cli.theme import err, fix, ok
@@ -56,7 +55,7 @@ def status(
         org_id = get_config("default_organization_id")
     if not org_id:
         if json_output:
-            print(json.dumps({"error": "no organization specified"}))
+            agent_mode.write_json({"error": "no organization specified"})
             raise typer.Exit(1)
         err("No organization specified.")
         fix("pass --org, or set a default with", "machina org use <id>")
@@ -67,13 +66,13 @@ def status(
     except SystemExit:
         # MachinaClient raises SystemExit on HTTP/connection errors (detail on stderr).
         if json_output:
-            print(json.dumps({"error": "api request failed"}))
+            agent_mode.write_json({"error": "api request failed"})
             raise typer.Exit(1) from None
         raise
     data = result.get("data", {})
 
     if json_output:
-        print(json.dumps({"organization": org_id, "status": data.get("status", "unknown")}))
+        agent_mode.write_json({"organization": org_id, "status": data.get("status", "unknown")})
         return
 
     console.print(

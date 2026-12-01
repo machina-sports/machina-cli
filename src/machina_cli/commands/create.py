@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import io
-import json
 import os
 import re
 import subprocess
@@ -14,6 +13,7 @@ import httpx
 import typer
 from rich.console import Console
 
+from machina_cli import agent_mode
 from machina_cli.theme import err, ok, warn
 
 app = typer.Typer(help="Create projects from official Machina starters")
@@ -135,7 +135,7 @@ def create_ai_app(
     if destination.exists() and any(destination.iterdir()):
         message = f"destination is not empty: {destination}"
         if json_output:
-            print(json.dumps({"error": message}))
+            agent_mode.write_json({"error": message})
         else:
             err(f"{message}")
         raise typer.Exit(1)
@@ -147,7 +147,7 @@ def create_ai_app(
         _replace_placeholders(destination, name=name, slug=slug)
     except (RuntimeError, zipfile.BadZipFile, OSError) as exc:
         if json_output:
-            print(json.dumps({"error": str(exc)}))
+            agent_mode.write_json({"error": str(exc)})
         else:
             err("Could not create app", detail=f"{exc}")
         raise typer.Exit(1) from exc
@@ -162,7 +162,7 @@ def create_ai_app(
         "git_initialized": git_initialized,
     }
     if json_output:
-        print(json.dumps(payload))
+        agent_mode.write_json(payload)
         return
 
     console.print()

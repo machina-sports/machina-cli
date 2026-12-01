@@ -27,6 +27,8 @@ from rich.console import Console, Group, RenderableType
 from rich.table import Table
 from rich.text import Text
 
+from machina_cli import agent_mode
+
 # --- palette ---------------------------------------------------------------
 ACCENT = "#FF5C1F"  # Machina orange — brand + "the current thing"
 ACCENT_DIM = "#A33B14"  # orange at rest: rules, inactive borders
@@ -136,23 +138,28 @@ def status(level: str, message: str, *, detail: str | None = None, indent: int =
 
 
 def ok(message: str, *, detail: str | None = None) -> None:
+    agent_mode.record("ok", message, detail)
     console.print(status("ok", message, detail=detail))
 
 
 def err(message: str, *, detail: str | None = None) -> None:
+    agent_mode.record("err", message, detail)
     error_console.print(status("err", message, detail=detail))
 
 
 def warn(message: str, *, detail: str | None = None) -> None:
+    agent_mode.record("warn", message, detail)
     error_console.print(status("warn", message, detail=detail))
 
 
 def info(message: str, *, detail: str | None = None) -> None:
+    agent_mode.record("info", message, detail)
     console.print(status("info", message, detail=detail))
 
 
 def hint(message: str) -> None:
     """A next step the user can run. Commands inside render bold."""
+    agent_mode.record("hint", message)
     console.print(status("hint", message))
 
 
@@ -162,12 +169,36 @@ def fix(message: str, command: str) -> None:
     Goes to stderr, because it only ever follows an ``err`` or a ``warn`` and
     belongs with them.
     """
+    agent_mode.record_fix(message, command)
     line = Text("   ")
     line.append(f"{glyph('hint')} ", style=DIM)
     line.append(message, style=MUTED)
     line.append("  ")
     line.append(command, style=f"bold {ACCENT}")
     error_console.print(line)
+
+
+def interactive() -> bool:
+    """True when a person can answer a prompt: a terminal on stdin and no ``--json``."""
+    try:
+        tty = sys.stdin.isatty()
+    except (AttributeError, ValueError):
+        tty = False
+    return tty and not agent_mode.active()
+
+
+def require_terminal(missing: str, use: str, how: str) -> None:
+    """Fail instead of prompting when nobody can answer.
+
+    ``missing`` names what the prompt would have asked for, ``how`` and ``use``
+    become the fix line ("pass", "--api-key <key>"). Exits with
+    ``agent_mode.EXIT_USAGE`` so a script can tell it from a server failure.
+    """
+    if interactive():
+        return
+    err(f"{missing} is required and there is no terminal to ask on.")
+    fix(how, use)
+    raise SystemExit(agent_mode.EXIT_USAGE)
 
 
 # --- structure -------------------------------------------------------------

@@ -18,6 +18,7 @@ import typer
 from rich.console import Console
 from rich.tree import Tree
 
+from machina_cli import agent_mode
 from machina_cli.project_client import ProjectClient
 from machina_cli.theme import err, fix, warn
 
@@ -66,9 +67,7 @@ def list_templates(
     data = result.get("data", result)
 
     if json_output:
-        import json
-
-        console.print_json(json.dumps(data, default=str))
+        agent_mode.write_json(data)
         return
 
     directories = data.get("directories", []) if isinstance(data, dict) else data
@@ -167,7 +166,6 @@ def install_template(
     ),
 ):
     """Install a template: Provisions cloud resources via API and downloads local agent context."""
-    import json
     import os
     import urllib.parse
 
@@ -209,7 +207,7 @@ def install_template(
         if isinstance(error_msg, dict):
             error_msg = error_msg.get("message", "Unknown error")
         if json_output:
-            console.print_json(json.dumps({"status": "error", "message": error_msg}))
+            agent_mode.write_json({"status": "error", "message": error_msg})
         else:
             err("Cloud provisioning failed", detail=f"{error_msg}")
             warn("Verify `machina login` tokens are valid and the template path exists.")
@@ -268,15 +266,13 @@ def install_template(
 
     # Agent-First Handoff Output
     if json_output:
-        console.print_json(
-            json.dumps(
-                {
-                    "status": "success",
-                    "cloud_provisioned": True,
-                    "local_path": f"./{template_name}",
-                    "agent_instruction": f"Cloud infrastructure provisioned. Read ./{template_name}/SKILL.md to continue.",
-                }
-            )
+        agent_mode.write_json(
+            {
+                "status": "success",
+                "cloud_provisioned": True,
+                "local_path": f"./{template_name}",
+                "agent_instruction": f"Cloud infrastructure provisioned. Read ./{template_name}/SKILL.md to continue.",
+            }
         )
     else:
         console.print("\n<machina_install_result>")
@@ -305,7 +301,6 @@ def push_template(
     ),
 ):
     """Push a custom template from local workspace to the Machina Pod."""
-    import json
     import shutil
     import tempfile
 
@@ -314,8 +309,8 @@ def push_template(
 
     if not target_path.exists() or not target_path.is_dir():
         if json_output:
-            console.print_json(
-                json.dumps({"status": "error", "message": f"Directory not found: {target_dir}"})
+            agent_mode.write_json(
+                {"status": "error", "message": f"Directory not found: {target_dir}"}
             )
         else:
             err(f"Directory not found: {target_dir}")
@@ -352,14 +347,12 @@ def push_template(
         except Exception as e:
             error_msg = f"Malformed _install.yml: {e!s}"
             if json_output:
-                console.print_json(
-                    json.dumps(
-                        {
-                            "status": "error",
-                            "message": error_msg,
-                            "agent_instruction": "Fix the _install.yml syntax using the mkn-constructor schema and retry push.",
-                        }
-                    )
+                agent_mode.write_json(
+                    {
+                        "status": "error",
+                        "message": error_msg,
+                        "agent_instruction": "Fix the _install.yml syntax using the mkn-constructor schema and retry push.",
+                    }
                 )
             else:
                 console.print(f"[bold red]Pre-Flight Linter Failed![/bold red] {error_msg}")
@@ -392,19 +385,17 @@ def push_template(
         if isinstance(error_msg, dict):
             error_msg = error_msg.get("message", "Unknown error")
         if json_output:
-            console.print_json(json.dumps({"status": "error", "message": error_msg}))
+            agent_mode.write_json({"status": "error", "message": error_msg})
         else:
             err("Deployment failed", detail=f"{error_msg}")
         raise typer.Exit(1)
 
     if json_output:
-        console.print_json(
-            json.dumps(
-                {
-                    "status": "success",
-                    "message": f"Successfully deployed custom template {target_path.name} to the cloud.",
-                }
-            )
+        agent_mode.write_json(
+            {
+                "status": "success",
+                "message": f"Successfully deployed custom template {target_path.name} to the cloud.",
+            }
         )
     else:
         console.print(

@@ -17,6 +17,7 @@ import time
 
 import httpx
 
+from machina_cli import agent_mode
 from machina_cli.project_client import ProjectClient
 from machina_cli.theme import err, warn
 
@@ -140,7 +141,6 @@ SCHEMA = "machina.execution/v1"
 
 def uncertain(kind: str, json_output: bool):
     """Report an unknown submission outcome and exit 3 — never resubmit."""
-    import json
 
     import typer
 
@@ -150,7 +150,9 @@ def uncertain(kind: str, json_output: bool):
         "before retrying; it was not resubmitted"
     )
     if json_output:
-        print(json.dumps({"schema": SCHEMA, "kind": kind, "outcome": "unknown", "error": message}))
+        agent_mode.write_json(
+            {"schema": SCHEMA, "kind": kind, "outcome": "unknown", "error": message}
+        )
     else:
         warn("Outcome unknown", detail=f"{message}")
     raise typer.Exit(EXIT_UNKNOWN)
@@ -158,7 +160,6 @@ def uncertain(kind: str, json_output: bool):
 
 def poll_failed(kind: str, run_id: str, exc: Exception, json_output: bool):
     """A status read failed after a successful submit: exit 3, never resubmit."""
-    import json
 
     import typer
 
@@ -167,17 +168,15 @@ def poll_failed(kind: str, run_id: str, exc: Exception, json_output: bool):
     detail = getattr(exc, "message", None) or str(exc)
     message = f"status poll failed ({detail}); the run was submitted and not resubmitted"
     if json_output:
-        print(
-            json.dumps(
-                {
-                    "schema": SCHEMA,
-                    "kind": kind,
-                    "run_id": run_id,
-                    "outcome": "unknown",
-                    "error": message,
-                    "result_command": _result_command(kind, run_id),
-                }
-            )
+        agent_mode.write_json(
+            {
+                "schema": SCHEMA,
+                "kind": kind,
+                "run_id": run_id,
+                "outcome": "unknown",
+                "error": message,
+                "result_command": _result_command(kind, run_id),
+            }
         )
     else:
         err(f"{message}")
@@ -220,7 +219,7 @@ def report(
         }
         if run is not None:
             payload["run"] = run
-        print(json.dumps(payload, default=str))
+        agent_mode.write_json(payload)
         return code
 
     color = {"completed": "green", "failed": "red", "partial": "yellow"}.get(outcome, "cyan")

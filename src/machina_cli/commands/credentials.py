@@ -1,9 +1,8 @@
 """API key and credentials management commands."""
 
-import json
-
 import typer
 
+from machina_cli import agent_mode
 from machina_cli.client import MachinaClient
 from machina_cli.config import get_config
 from machina_cli.theme import err, fix, ok
@@ -26,6 +25,7 @@ def generate(
     org_id: str | None = typer.Option(None, "--org", "-o", help="Organization ID"),
     project_id: str | None = typer.Option(None, "--project", "-p", help="Project ID"),
     level: str = typer.Option("SERVICE_ACCESS", "--level", "-l", help="Permission level"),
+    json_output: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
 ):
     """Generate a new API key."""
     client = MachinaClient()
@@ -37,7 +37,7 @@ def generate(
 
     if not org_id or not project_id:
         err("Organization and project are required. Set defaults or use --org/--project.")
-        raise typer.Exit(1)
+        raise typer.Exit(agent_mode.EXIT_USAGE)
 
     result = client.post(
         "system/api/generate-key",
@@ -50,6 +50,17 @@ def generate(
     )
 
     api_key = result.get("data", {}).get("api_key", "")
+    if json_output:
+        agent_mode.write_json(
+            {
+                "api_key": api_key,
+                "name": name,
+                "level": level,
+                "organization_id": org_id,
+                "project_id": project_id,
+            }
+        )
+        return
     console.print()
     ok("API key generated.")
     console.print()
@@ -85,7 +96,7 @@ def list_keys(
         project_id = get_config("default_project_id")
     if not project_id:
         if json_output:
-            print(json.dumps({"error": "project id required"}))
+            agent_mode.write_json({"error": "project id required"})
             raise typer.Exit(1)
         err("No project selected.")
         fix("pass --project, or set a default with", "machina project use <id>")
@@ -104,7 +115,7 @@ def list_keys(
     except SystemExit:
         # MachinaClient raises SystemExit on HTTP/connection errors (detail on stderr).
         if json_output:
-            print(json.dumps({"error": "api request failed"}))
+            agent_mode.write_json({"error": "api request failed"})
             raise typer.Exit(1) from None
         raise
 
@@ -112,18 +123,16 @@ def list_keys(
 
     if json_output:
         # Masked by default; full keys only with --show-keys (matches table output).
-        print(
-            json.dumps(
-                [
-                    {
-                        "name": k.get("name", ""),
-                        "id": k.get("_id", ""),
-                        "key": k.get("key", "") if show_keys else _mask_key(k.get("key", "")),
-                        "masked": not show_keys,
-                    }
-                    for k in keys
-                ]
-            )
+        agent_mode.write_json(
+            [
+                {
+                    "name": k.get("name", ""),
+                    "id": k.get("_id", ""),
+                    "key": k.get("key", "") if show_keys else _mask_key(k.get("key", "")),
+                    "masked": not show_keys,
+                }
+                for k in keys
+            ]
         )
         return
 
@@ -182,10 +191,14 @@ def list_keys(
 @app.command()
 def revoke(
     key_id: str = typer.Argument(..., help="API key ID to revoke"),
+    json_output: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
 ):
     """Revoke an API key."""
     client = MachinaClient()
 
     client.post("system/api/revoke-key", {"api_key_id": key_id})
 
+    if json_output:
+        agent_mode.write_json({"api_key_id": key_id, "revoked": True})
+        return
     ok(f"API key {key_id} revoked.")

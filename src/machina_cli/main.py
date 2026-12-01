@@ -1,10 +1,12 @@
 """Machina CLI — Command line interface for the Machina AI Agent platform."""
 
+import sys
+
 import typer
 from rich.text import Text
 from typer.core import TyperGroup
 
-from machina_cli import __version__, brand
+from machina_cli import __version__, agent_mode, brand
 from machina_cli.catalog import PANEL_BY_COMMAND, print_command_catalog
 from machina_cli.commands import (
     agent,
@@ -32,7 +34,7 @@ from machina_cli.commands import (
     workflow,
 )
 from machina_cli.commands.auth import do_login
-from machina_cli.theme import INK, MUTED, console
+from machina_cli.theme import INK, MUTED, console, interactive
 
 
 def get_version() -> str:
@@ -236,6 +238,9 @@ def login(
     no_interactive: bool = typer.Option(
         False, "--no-interactive", help="Authenticate and exit, instead of opening the session"
     ),
+    browser: bool = typer.Option(
+        False, "--browser", help="Open the browser sign-in even without a terminal, and wait"
+    ),
 ):
     """Log in and open an interactive session.
 
@@ -252,10 +257,12 @@ def login(
         username=username,
         password=password,
         with_credentials=with_credentials,
+        browser=browser,
     )
 
-    # After a successful login, land inside the CLI rather than back at the shell.
-    if not no_interactive:
+    # After a successful login, land inside the CLI rather than back at the shell
+    # -- when there is someone at a terminal to use it.
+    if not no_interactive and interactive():
         from machina_cli.repl import start_repl
 
         start_repl()
@@ -321,7 +328,14 @@ def run():
     binary (which freezes this file and runs it as __main__ -- see
     if __name__ == "__main__" below). Click/Typer's standalone_mode raises
     SystemExit from app() on every path (success, error, --help), so the
-    update check needs `finally`, not code placed after a plain call."""
+    update check needs `finally`, not code placed after a plain call.
+
+    With ``--json`` (or ``MACHINA_OUTPUT=json``) the run follows the agent
+    contract in :mod:`machina_cli.agent_mode` instead: JSON-only stdout, an
+    envelope for every result or failure, no update notice."""
+    argv = sys.argv[1:]
+    if agent_mode.json_requested(argv):
+        sys.exit(agent_mode.run(typer.main.get_command(app), argv))
     try:
         app()
     finally:

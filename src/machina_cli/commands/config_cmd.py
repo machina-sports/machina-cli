@@ -1,11 +1,11 @@
 """Configuration commands."""
 
-import json
 import re
 
 import typer
 from rich.text import Text
 
+from machina_cli import agent_mode
 from machina_cli.config import get_config, load_config, set_config
 from machina_cli.theme import ACCENT, MUTED, warn
 from machina_cli.ui import cell, console, make_table
@@ -25,9 +25,13 @@ def _redact(config: dict) -> dict:
 def config_set(
     key: str = typer.Argument(..., help="Configuration key"),
     value: str = typer.Argument(..., help="Configuration value"),
+    json_output: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
 ):
     """Set a configuration value."""
     set_config(key, value)
+    if json_output:
+        agent_mode.write_json({"key": key, "value": value})
+        return
     console.print(Text.assemble(("  " + key, ACCENT), (" = ", MUTED), (str(value), "bold")))
 
 
@@ -41,14 +45,14 @@ def config_get(
     value = get_config(key)
     if value is None:
         if json_output:
-            print(json.dumps({"key": key, "value": None, "error": "key not found"}))
+            agent_mode.write_json({"key": key, "value": None, "error": "key not found"})
             raise typer.Exit(1)
         warn(f"Key '{key}' not found.")
         return
     if value and not reveal and _SECRET_KEY.search(key):
         value = "***redacted***"
     if json_output:
-        print(json.dumps({"key": key, "value": value}))
+        agent_mode.write_json({"key": key, "value": value})
         return
     console.print(f"[bold]{key}[/bold] = {value}")
 
@@ -61,7 +65,7 @@ def config_list(
     config = _redact(load_config())
 
     if json_output:
-        print(json.dumps(config))
+        agent_mode.write_json(config)
         return
 
     table = make_table("Configuration", expand=True)

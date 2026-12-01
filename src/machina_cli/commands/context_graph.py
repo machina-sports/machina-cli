@@ -7,12 +7,12 @@ each project's context_graph_* docs + its self-heal agents (no extra state).
 
 import contextlib
 import io
-import json as json_lib
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 
 import typer
 
+from machina_cli import agent_mode
 from machina_cli.client import MachinaClient
 from machina_cli.config import get_config
 from machina_cli.project_client import ProjectClient
@@ -255,7 +255,7 @@ def status(
             raise typer.Exit(1)
         st = _collect(pid)
         if json_output:
-            console.print_json(json_lib.dumps(st, default=str))
+            agent_mode.write_json(st)
             return
         _render_one(_project_label(pid), pid, st)
         return

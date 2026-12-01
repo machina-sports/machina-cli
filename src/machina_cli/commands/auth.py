@@ -1,11 +1,10 @@
 """Authentication commands: login, logout, whoami."""
 
-import json
-
 import typer
 from rich.console import Console
 from rich.panel import Panel
 
+from machina_cli import agent_mode
 from machina_cli.client import MachinaClient
 from machina_cli.config import (
     clear_credentials,
@@ -13,7 +12,7 @@ from machina_cli.config import (
     resolve_auth_token,
     store_credential,
 )
-from machina_cli.theme import err, fix, ok, warn
+from machina_cli.theme import err, fix, interactive, ok, require_terminal, warn
 
 app = typer.Typer(help="Authentication commands")
 console = Console()
@@ -27,6 +26,9 @@ def _handle_mfa_challenge(client: "MachinaClient", data: dict) -> str | None:
     methods = data.get("mfa_methods", [])
 
     warn("Two-factor authentication required.")
+    require_terminal(
+        "A two-factor code", "machina login --api-key <key>", "sign in without a terminal with"
+    )
     console.print(f"Available methods: {', '.join(methods)}")
 
     # Determine method
@@ -58,6 +60,7 @@ def do_login(
     username: str | None = None,
     password: str | None = None,
     with_credentials: bool = False,
+    browser: bool = False,
 ):
     """
     Core login logic with 3 modes:
@@ -111,8 +114,10 @@ def do_login(
     # Mode 3: Username/password (explicit flag)
     if with_credentials:
         if not username:
+            require_terminal("The username", "--username <name> --password <password>", "pass")
             username = typer.prompt("Username")
         if not password:
+            require_terminal("The password", "--password <password>", "pass")
             password = typer.prompt("Password", hide_input=True)
 
         client = MachinaClient()
@@ -134,7 +139,13 @@ def do_login(
         ok("Login successful.")
         return
 
-    # Mode 2: Browser-based Clerk auth (default)
+    # Mode 2: Browser-based Clerk auth (default). It waits for someone to finish
+    # signing in, so without a terminal it only runs when asked for by name.
+    if not browser and not interactive():
+        err("Browser sign-in waits for a person, and there is no terminal here.")
+        fix("pass", "--api-key <key>  (or --browser to open it and wait)")
+        raise SystemExit(agent_mode.EXIT_USAGE)
+
     from machina_cli.browser_auth import browser_login
 
     session_url = get_config("session_url") or DEFAULT_SESSION_URL
@@ -173,6 +184,9 @@ def login(
     password: str | None = typer.Option(
         None, "--password", "-p", help="Password (requires --with-credentials)"
     ),
+    browser: bool = typer.Option(
+        False, "--browser", help="Open the browser sign-in even without a terminal, and wait"
+    ),
 ):
     """Log in and return to your shell.
 
@@ -183,7 +197,11 @@ def login(
     interactive session afterwards, this one does not. Prefer this in scripts.
     """
     do_login(
-        api_key=api_key, username=username, password=password, with_credentials=with_credentials
+        api_key=api_key,
+        username=username,
+        password=password,
+        with_credentials=with_credentials,
+        browser=browser,
     )
 
 
@@ -234,11 +252,11 @@ def whoami(
 
     if not token:
         if json_output:
-            print(json.dumps({"authenticated": False, "error": "not authenticated"}))
+            agent_mode.write_json({"authenticated": False, "error": "not authenticated"})
         else:
             warn("Not authenticated.")
             fix("sign in with", "machina login")
-        raise typer.Exit(1)
+        raise typer.Exit(agent_mode.EXIT_AUTH)
 
     client = MachinaClient()
     try:
@@ -247,7 +265,7 @@ def whoami(
         # MachinaClient raises SystemExit on HTTP/connection errors (detail on stderr);
         # in --json mode surface a parseable error on stdout instead of swallowing it.
         if json_output:
-            print(json.dumps({"authenticated": False, "error": "session lookup failed"}))
+            agent_mode.write_json({"authenticated": False, "error": "session lookup failed"})
             raise typer.Exit(1) from None
         raise
     user_data = result.get("data", {})
@@ -255,16 +273,14 @@ def whoami(
     auth_method = "API Key" if header_name == "X-Api-Token" else "Session Token"
 
     if json_output:
-        print(
-            json.dumps(
-                {
-                    "authenticated": True,
-                    "name": user_data.get("name"),
-                    "email": user_data.get("email"),
-                    "user_id": user_data.get("_id", user_data.get("id")),
-                    "auth_method": auth_method,
-                }
-            )
+        agent_mode.write_json(
+            {
+                "authenticated": True,
+                "name": user_data.get("name"),
+                "email": user_data.get("email"),
+                "user_id": user_data.get("_id", user_data.get("id")),
+                "auth_method": auth_method,
+            }
         )
         return
 

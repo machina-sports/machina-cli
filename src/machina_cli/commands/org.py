@@ -4,6 +4,7 @@ import httpx
 import typer
 from rich.text import Text
 
+from machina_cli import agent_mode
 from machina_cli.client import MachinaClient
 from machina_cli.config import get_config, set_config
 from machina_cli.theme import err, fix, ok, warn
@@ -84,6 +85,7 @@ def create(
     slug: str | None = typer.Option(
         None, "--slug", "-s", help="Organization slug (auto-generated if omitted)"
     ),
+    json_output: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
 ):
     """Create a new organization."""
     client = MachinaClient()
@@ -103,20 +105,29 @@ def create(
     )
 
     org_id = result.get("data", {}).get("id", "")
+    made_default = not get_config("default_organization_id")
+    if made_default:
+        set_config("default_organization_id", org_id)
+    if json_output:
+        agent_mode.write_json(
+            {"id": org_id, "name": name, "slug": slug, "set_as_default": made_default}
+        )
+        return
     ok("Organization created", detail=f"{name} (ID: {org_id})")
 
     # Set as default if no default exists
-    if not get_config("default_organization_id"):
-        set_config("default_organization_id", org_id)
+    if made_default:
         console.print("Set as default organization.")
 
 
 @app.command()
 def use(
     org_id: str = typer.Argument(..., help="Organization ID to set as default"),
+    json_output: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
 ):
     """Set default organization."""
     set_config("default_organization_id", org_id)
+    name = ""
 
     # Try to resolve org name for display and shell prompt
     try:
@@ -135,12 +146,14 @@ def use(
                 name = org.get("organization_name", "")
                 if name:
                     set_config("default_organization_name", name)
-                console.print(f"Default organization set to [bold]{name or org_id}[/bold]")
-                return
+                break
     except Exception:
         pass
 
-    console.print(f"Default organization set to [bold]{org_id}[/bold]")
+    if json_output:
+        agent_mode.write_json({"default_organization_id": org_id, "name": name or None})
+        return
+    console.print(f"Default organization set to [bold]{name or org_id}[/bold]")
 
 
 # Token usage is read from the permanent `organization_ledger` collection via
@@ -232,7 +245,6 @@ def usage(
     Broken down by project, agent, and day.
     """
     import calendar as _calendar
-    import json as _json
     from collections import defaultdict
     from datetime import datetime, timedelta, timezone
 
@@ -374,7 +386,7 @@ def usage(
             "projects_skipped": [],
             "projects_truncated": [],
         }
-        console.print_json(_json.dumps(payload, default=str))
+        agent_mode.write_json(payload)
         return
 
     if grand_total == 0:

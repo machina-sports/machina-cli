@@ -149,7 +149,7 @@ def test_credentials_list_json_api_failure_emits_error():
 def test_whoami_json_not_authenticated():
     with patch("machina_cli.commands.auth.resolve_auth_token", return_value=("", "")):
         result = runner.invoke(app, ["auth", "whoami", "--json"])
-    assert result.exit_code == 1
+    assert result.exit_code == 77  # agent_mode.EXIT_AUTH: "not signed in" has its own code
     assert json.loads(result.output)["authenticated"] is False
 
 

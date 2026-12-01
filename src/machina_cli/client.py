@@ -3,6 +3,7 @@
 import httpx
 from rich.console import Console
 
+from machina_cli import agent_mode
 from machina_cli.config import get_api_url, get_credential, resolve_auth_token
 from machina_cli.theme import err, fix, warn
 
@@ -25,7 +26,7 @@ class MachinaClient:
         else:
             err("Not authenticated.")
             fix("sign in with", "machina login")
-            raise SystemExit(1)
+            raise SystemExit(agent_mode.EXIT_AUTH)
         return headers
 
     def _handle_response(self, response: httpx.Response, quiet: bool = False) -> dict:
