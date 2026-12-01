@@ -2,7 +2,7 @@
 
 All notable changes to machina-cli are documented here.
 
-## [Unreleased]
+## [0.13.0] - 2026-12-01
 
 The CLI becomes usable by an agent with nobody at the terminal. See "Using the CLI from an agent or a script" in the README.
 
