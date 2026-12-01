@@ -70,8 +70,13 @@ def test_scan_error_and_unknown_edges_degrade_to_no_belief():
     b = belief.investigate("market->fixture(link)", {"edge": "market->fixture(link)"}, [], [])
     assert b["unsupported_edge"] is True and b["incident"] is False
     # the odds edge is detect-only: an incident with a catalog, no heal to run
-    b = belief.investigate("odd<->market<->fixture", {"edge": "odd<->market<->fixture", "misattributed": 3}, [], [],
-                           heal_configured=False)
+    b = belief.investigate(
+        "odd<->market<->fixture",
+        {"edge": "odd<->market<->fixture", "misattributed": 3},
+        [],
+        [],
+        heal_configured=False,
+    )
     assert b["incident"] is True and len(b["hypotheses"]) == 4 and b["action"] == "none"
     assert b["top"] == "refresh_merge_collision"  # highest prior, first reading
 
@@ -81,7 +86,9 @@ def test_stuck_rounds_mirror_the_legacy_budget_semantics():
     assert belief.stuck_rounds(EDGE, 4, draining) == 0  # 13 -> 10 -> 7 -> 4: every round helped
     stuck = [_scan(13, 5, IDS), _scan(13, 5, IDS), _scan(0)]
     assert belief.stuck_rounds(EDGE, 13, stuck) == 2  # 13 -> 13 -> 13: two rounds, no progress
-    assert belief.stuck_rounds(EDGE, 13, [_scan(13, None, IDS)]) == 0  # no heal attempted = no round
+    assert (
+        belief.stuck_rounds(EDGE, 13, [_scan(13, None, IDS)]) == 0
+    )  # no heal attempted = no round
 
 
 def test_stuck_incident_escalates_with_a_reason_and_keeps_healing():
@@ -104,7 +111,14 @@ def test_stuck_incident_escalates_with_a_reason_and_keeps_healing():
 
 
 def test_draining_backlog_is_recognized_and_never_escalates():
-    trail = [_scan(0), _scan(13, 5, IDS), _scan(10, 5, IDS[:10]), _scan(7, 5, IDS[:7]), _scan(4, 4, IDS[:4]), _scan(0)]
+    trail = [
+        _scan(0),
+        _scan(13, 5, IDS),
+        _scan(10, 5, IDS[:10]),
+        _scan(7, 5, IDS[:7]),
+        _scan(4, 4, IDS[:4]),
+        _scan(0),
+    ]
     out = belief.replay(trail, EDGE)
     for b in out[2:5]:
         assert b["top"] == "stale_backlog_draining"
@@ -145,21 +159,33 @@ def test_same_fixtures_without_a_heal_round_is_not_evidence():
     # detect-only pod (or heal not yet fired): the same flagged set is what EVERY hypothesis
     # predicts, so the belief must not drift toward "backlog" scan after scan
     live = {"live_groups": 46, "batch_groups": 46, "live_ids": 104, "unknown_status_ids": 0}
-    trail = [_scan(0), _scan(58, None, IDS, live), _scan(58, None, IDS, live), _scan(58, None, IDS, live)]
+    trail = [
+        _scan(0),
+        _scan(58, None, IDS, live),
+        _scan(58, None, IDS, live),
+        _scan(58, None, IDS, live),
+    ]
     out = belief.replay(trail, EDGE, heal_configured=False)
     assert out[1]["top"] == "pipeline_batch_inheritance"
     assert out[3]["top"] == "pipeline_batch_inheritance" and out[3]["top_p"] == out[1]["top_p"]
     assert not any(e.startswith("new_groups=") for e in out[3]["evidence"])
     # ...but NEW collapsed groups appearing with nothing healed in between still count
     fresh = tuple(f"sr:sport_event:new{i}" for i in range(13))
-    b = belief.replay([_scan(0), _scan(13, None, IDS), _scan(13, None, fresh)], EDGE, heal_configured=False)[2]
+    b = belief.replay(
+        [_scan(0), _scan(13, None, IDS), _scan(13, None, fresh)], EDGE, heal_configured=False
+    )[2]
     assert any(e.startswith("new_groups=new_breakage") for e in b["evidence"])
 
 
 def test_detect_only_pod_drops_heal_only_hypotheses_and_escalates():
-    b = belief.investigate(EDGE, {"edge": EDGE, "broken_edges": 13, **KNOWN_BATCH}, [], [], heal_configured=False)
+    b = belief.investigate(
+        EDGE, {"edge": EDGE, "broken_edges": 13, **KNOWN_BATCH}, [], [], heal_configured=False
+    )
     assert {h["cause"] for h in b["hypotheses"]} == {
-        "pipeline_batch_inheritance", "stale_backlog_draining", "not_live_false_positive"}
+        "pipeline_batch_inheritance",
+        "stale_backlog_draining",
+        "not_live_false_positive",
+    }
     assert b["action"] == "none" and b["escalate"] is True
     assert "no auto-heal is wired" in b["escalate_reason"]
 
@@ -181,7 +207,10 @@ def test_first_reading_uses_priors_and_says_so():
 
 
 def test_mixed_trail_only_uses_this_edges_history():
-    other = {"health": {"edge": "odd<->market<->fixture", "misattributed": 9}, "healed": {"heal_count": 9}}
+    other = {
+        "health": {"edge": "odd<->market<->fixture", "misattributed": 9},
+        "healed": {"heal_count": 9},
+    }
     b = belief.investigate(EDGE, {"edge": EDGE, "broken_edges": 3}, [], [other, other])
     assert b["evidence"] == [] and b["stuck_rounds"] == 0
 
@@ -205,13 +234,21 @@ ODDS = "odd<->market<->fixture"
 
 
 def _odds(broken, id_only=0, outright=0, age=1.0, ids=()):
-    h = {"edge": ODDS, "misattributed": broken, "flagged_total": broken, "flagged_id_only": id_only,
-         "flagged_outright_like": outright, "hours_since_refresh": age}
+    h = {
+        "edge": ODDS,
+        "misattributed": broken,
+        "flagged_total": broken,
+        "flagged_id_only": id_only,
+        "flagged_outright_like": outright,
+        "hours_since_refresh": age,
+    }
     return {"health": h, "flagged": [{"fixture_ids": [i]} for i in ids]}
 
 
 def test_odds_id_only_mismatch_points_at_a_bookmaker_remap():
-    b = belief.investigate(ODDS, _odds(6, id_only=5, outright=0, age=2.0)["health"], [], [], heal_configured=False)
+    b = belief.investigate(
+        ODDS, _odds(6, id_only=5, outright=0, age=2.0)["health"], [], [], heal_configured=False
+    )
     assert b["top"] == "bookmaker_id_remap" and b["top_p"] >= 0.5
     labels = [e.split(" (")[0] for e in b["evidence"]]
     assert labels == ["mismatch=id_only", "market_types=match_like", "refresh_age=fresh"]
@@ -219,12 +256,16 @@ def test_odds_id_only_mismatch_points_at_a_bookmaker_remap():
 
 
 def test_odds_mixed_content_points_at_the_refresh_merge():
-    b = belief.investigate(ODDS, _odds(6, id_only=0, outright=0, age=2.0)["health"], [], [], heal_configured=False)
+    b = belief.investigate(
+        ODDS, _odds(6, id_only=0, outright=0, age=2.0)["health"], [], [], heal_configured=False
+    )
     assert b["top"] == "refresh_merge_collision" and b["top_p"] >= 0.5
 
 
 def test_odds_outright_markets_are_not_a_defect():
-    b = belief.investigate(ODDS, _odds(6, id_only=0, outright=6, age=2.0)["health"], [], [], heal_configured=False)
+    b = belief.investigate(
+        ODDS, _odds(6, id_only=0, outright=6, age=2.0)["health"], [], [], heal_configured=False
+    )
     assert b["top"] == "multi_fixture_market_expected" and b["top_p"] >= 0.5
     assert b["action"] == "none" and b["escalate"] is False  # expected, no page
 
@@ -249,45 +290,81 @@ SURF = "surface<->users"
 
 
 def _surf(verdict, sessions=500, exceptions=0, chat_err=0, age=None, heal=None, heal_items=None):
-    h = {"edge": SURF, "verdict": verdict, "sessions": sessions, "exceptions": exceptions, "chat_err": chat_err}
+    h = {
+        "edge": SURF,
+        "verdict": verdict,
+        "sessions": sessions,
+        "exceptions": exceptions,
+        "chat_err": chat_err,
+    }
     if age is not None:
         h["hours_since_refresh"] = age
     v = {"health": h, "verdict": verdict}
     if heal is not None:
-        v["healed"] = {"heal_count": heal, "healed": heal_items or [{"season_id": "s1", "status": "executed"}]}
+        v["healed"] = {
+            "heal_count": heal,
+            "healed": heal_items or [{"season_id": "s1", "status": "executed"}],
+        }
     return v
 
 
 def test_surface_ok_is_not_an_incident_and_verdict_selects_the_catalog():
     assert belief.investigate(SURF, _surf("ok")["health"], [], [])["incident"] is False
-    odds = belief.investigate(SURF, _surf("degraded:odds", age=30.0)["health"], [], [], heal_configured=True)
-    errs = belief.investigate(SURF, _surf("degraded:errors", exceptions=40, chat_err=2)["health"], [], [],
-                              heal_configured=False)
+    odds = belief.investigate(
+        SURF, _surf("degraded:odds", age=30.0)["health"], [], [], heal_configured=True
+    )
+    errs = belief.investigate(
+        SURF,
+        _surf("degraded:errors", exceptions=40, chat_err=2)["health"],
+        [],
+        [],
+        heal_configured=False,
+    )
     assert {h["cause"] for h in odds["hypotheses"]} == {
-        "markets_not_refreshed", "bookmaker_api_failure", "widget_regression", "traffic_mix_shift"}
+        "markets_not_refreshed",
+        "bookmaker_api_failure",
+        "widget_regression",
+        "traffic_mix_shift",
+    }
     assert {h["cause"] for h in errs["hypotheses"]} == {
-        "frontend_regression", "upstream_chat_failures", "abusive_traffic"}
+        "frontend_regression",
+        "upstream_chat_failures",
+        "abusive_traffic",
+    }
     assert odds["verdict"] == "degraded:odds" and errs["verdict"] == "degraded:errors"
 
 
 def test_surface_stale_markets_first_scan_heals():
-    b = belief.investigate(SURF, _surf("degraded:odds", age=30.0)["health"], [], [], heal_configured=True)
+    b = belief.investigate(
+        SURF, _surf("degraded:odds", age=30.0)["health"], [], [], heal_configured=True
+    )
     assert b["top"] == "markets_not_refreshed" and b["action"] == "heal" and b["escalate"] is False
 
 
 def test_surface_fresh_markets_after_a_clean_heal_point_at_the_widget():
-    trail = [_surf("ok"), _surf("degraded:odds", age=0.5, heal=1), _surf("degraded:odds", age=0.3, heal=1)]
+    trail = [
+        _surf("ok"),
+        _surf("degraded:odds", age=0.5, heal=1),
+        _surf("degraded:odds", age=0.3, heal=1),
+    ]
     b = belief.replay(trail, SURF, heal_configured=True)[2]
     labels = [e.split(" (")[0] for e in b["evidence"]]
-    assert "progress=stuck_1" in labels and "dispatch=clean" in labels and "refresh_age=fresh" in labels
+    assert (
+        "progress=stuck_1" in labels
+        and "dispatch=clean" in labels
+        and "refresh_age=fresh" in labels
+    )
     assert b["top"] == "widget_regression" and b["top_p"] >= 0.5
     assert b["action"] == "skip_heal" and b["escalate"] is True  # refreshing again will not help
 
 
 def test_surface_heal_errors_with_stale_markets_point_at_the_bookmaker_api():
     err = [{"season_id": "s1", "error": "HTTP 502"}]
-    trail = [_surf("ok"), _surf("degraded:odds", age=30.0, heal=1, heal_items=err),
-             _surf("degraded:odds", age=30.5, heal=1, heal_items=err)]
+    trail = [
+        _surf("ok"),
+        _surf("degraded:odds", age=30.0, heal=1, heal_items=err),
+        _surf("degraded:odds", age=30.5, heal=1, heal_items=err),
+    ]
     b = belief.replay(trail, SURF, heal_configured=True)[2]
     assert b["top"] == "bookmaker_api_failure" and b["top_p"] >= 0.7
     assert b["escalate"] is True and "no automatable remedy" in b["escalate_reason"]
@@ -301,15 +378,29 @@ def test_surface_session_spike_without_errors_reads_as_traffic_mix():
 
 
 def test_surface_error_mix_separates_frontend_from_upstream():
-    fe = belief.investigate(SURF, _surf("degraded:errors", exceptions=40, chat_err=2)["health"], [],
-                            [_surf("ok", sessions=480)], heal_configured=False)
-    up = belief.investigate(SURF, _surf("degraded:errors", exceptions=2, chat_err=40)["health"], [],
-                            [_surf("ok", sessions=480)], heal_configured=False)
+    fe = belief.investigate(
+        SURF,
+        _surf("degraded:errors", exceptions=40, chat_err=2)["health"],
+        [],
+        [_surf("ok", sessions=480)],
+        heal_configured=False,
+    )
+    up = belief.investigate(
+        SURF,
+        _surf("degraded:errors", exceptions=2, chat_err=40)["health"],
+        [],
+        [_surf("ok", sessions=480)],
+        heal_configured=False,
+    )
     assert fe["top"] == "frontend_regression" and fe["top_p"] >= 0.7
     assert up["top"] == "upstream_chat_failures" and up["top_p"] >= 0.7
     assert fe["escalate"] is True and fe["action"] == "none"  # no heal exists for errors
 
 
 def test_surface_stuck_rounds_count_degraded_scans_with_a_heal():
-    hist = [_surf("degraded:odds", heal=1), _surf("degraded:odds", heal=1), _surf("ok")]  # newest first
+    hist = [
+        _surf("degraded:odds", heal=1),
+        _surf("degraded:odds", heal=1),
+        _surf("ok"),
+    ]  # newest first
     assert belief.stuck_rounds(SURF, 1, hist) == 2

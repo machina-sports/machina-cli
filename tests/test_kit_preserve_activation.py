@@ -20,7 +20,9 @@ _KIT = Path(__file__).resolve().parents[1] / "docs" / "harness-loop-kit"
 def _load(name):
     os.environ.setdefault("CLIENT_API_URL", "https://example.test")
     os.environ.setdefault("API_TOKEN", "test-token")
-    spec = importlib.util.spec_from_file_location("kit_" + name.replace("-", "_").replace(".py", ""), _KIT / name)
+    spec = importlib.util.spec_from_file_location(
+        "kit_" + name.replace("-", "_").replace(".py", ""), _KIT / name
+    )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -39,9 +41,14 @@ class FakeApi:
         if method == "GET" and path.startswith("agent/"):
             if self.existing is None and not self.recreated:
                 return {"status": True, "data": {}}
-            return {"status": True, "data": {"_id": "new-id" if self.recreated else "old-id",
-                                              **({} if self.recreated else (self.existing or {})),
-                                              "context": {"config-frequency": 60}}}
+            return {
+                "status": True,
+                "data": {
+                    "_id": "new-id" if self.recreated else "old-id",
+                    **({} if self.recreated else (self.existing or {})),
+                    "context": {"config-frequency": 60},
+                },
+            }
         if method == "DELETE":
             return {"status": True}
         if method == "POST":
@@ -52,8 +59,13 @@ class FakeApi:
         return {"status": True, "data": {}}
 
 
-BEAT = {"name": "context-verify-beat", "status": "inactive", "scheduled": False,
-        "context": {"config-frequency": 60}, "workflows": []}
+BEAT = {
+    "name": "context-verify-beat",
+    "status": "inactive",
+    "scheduled": False,
+    "context": {"config-frequency": 60},
+    "workflows": [],
+}
 
 
 @pytest.mark.parametrize("kit", ["context-verify.py", "surface-verify.py"])

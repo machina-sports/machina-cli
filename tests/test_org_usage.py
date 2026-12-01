@@ -25,8 +25,18 @@ _USAGE = {
     "data": {
         "totals": {"input": 7200, "output": 240, "duration": 12.0},
         "chart_data": [
-            {"timestamp": "2026-06-29T22:00:00", "input_tokens": 3000, "output_tokens": 150, "count": 2},
-            {"timestamp": "2026-06-28T09:00:00", "input_tokens": 4200, "output_tokens": 90, "count": 3},
+            {
+                "timestamp": "2026-06-29T22:00:00",
+                "input_tokens": 3000,
+                "output_tokens": 150,
+                "count": 2,
+            },
+            {
+                "timestamp": "2026-06-28T09:00:00",
+                "input_tokens": 4200,
+                "output_tokens": 90,
+                "count": 3,
+            },
         ],
     },
     "pagination": {"total_documents": 5},
@@ -37,11 +47,41 @@ _TOTAL = 7440  # 7200 + 240
 _EXPORT_ORG = {
     "data": {
         "documents": [
-            {"date": "2026-06-29 23:00:00", "input": 1000, "output": 100, "name": "sportingbot-assistant", "pid": "p1"},
-            {"date": "2026-06-29 22:00:00", "input": 2000, "output": 50, "name": "sportingbot-assistant", "pid": "p1"},
-            {"date": "2026-06-28 10:00:00", "input": 3000, "output": 60, "name": "sportingbot-assistant", "pid": "p1"},
-            {"date": "2026-06-28 09:00:00", "input": 500, "output": 20, "name": "coverage-enrich", "pid": "p1"},
-            {"date": "2026-06-28 08:00:00", "input": 700, "output": 10, "name": "coverage-enrich", "pid": "p1"},
+            {
+                "date": "2026-06-29 23:00:00",
+                "input": 1000,
+                "output": 100,
+                "name": "sportingbot-assistant",
+                "pid": "p1",
+            },
+            {
+                "date": "2026-06-29 22:00:00",
+                "input": 2000,
+                "output": 50,
+                "name": "sportingbot-assistant",
+                "pid": "p1",
+            },
+            {
+                "date": "2026-06-28 10:00:00",
+                "input": 3000,
+                "output": 60,
+                "name": "sportingbot-assistant",
+                "pid": "p1",
+            },
+            {
+                "date": "2026-06-28 09:00:00",
+                "input": 500,
+                "output": 20,
+                "name": "coverage-enrich",
+                "pid": "p1",
+            },
+            {
+                "date": "2026-06-28 08:00:00",
+                "input": 700,
+                "output": 10,
+                "name": "coverage-enrich",
+                "pid": "p1",
+            },
         ]
     }
 }
@@ -50,8 +90,20 @@ _EXPORT_ORG = {
 _EXPORT_PROJECT = {
     "data": {
         "documents": [
-            {"date": "2026-06-29 23:00:00", "input_tokens": 1000, "output_tokens": 100, "name": "sportingbot-assistant", "project_id": "p1"},
-            {"date": "2026-06-28 09:00:00", "input_tokens": 500, "output_tokens": 20, "name": "coverage-enrich", "project_id": "p1"},
+            {
+                "date": "2026-06-29 23:00:00",
+                "input_tokens": 1000,
+                "output_tokens": 100,
+                "name": "sportingbot-assistant",
+                "project_id": "p1",
+            },
+            {
+                "date": "2026-06-28 09:00:00",
+                "input_tokens": 500,
+                "output_tokens": 20,
+                "name": "coverage-enrich",
+                "project_id": "p1",
+            },
         ]
     }
 }
@@ -204,7 +256,9 @@ def test_month_flag_sets_full_calendar_window():
         patch("machina_cli.commands.org.get_config", return_value=None),
         patch("machina_cli.commands.org.MachinaClient", _client(projects=_PROJECTS)),
     ):
-        result = runner.invoke(app, ["org", "usage", "--org", "org_1", "--month", "2026-02", "--json"])
+        result = runner.invoke(
+            app, ["org", "usage", "--org", "org_1", "--month", "2026-02", "--json"]
+        )
     assert result.exit_code == 0, result.output
     window = json.loads(result.output)["window"]
     assert window["from"] == "2026-02-01"
@@ -217,7 +271,9 @@ def test_month_flag_handles_leap_year():
         patch("machina_cli.commands.org.get_config", return_value=None),
         patch("machina_cli.commands.org.MachinaClient", _client(projects=_PROJECTS)),
     ):
-        result = runner.invoke(app, ["org", "usage", "--org", "org_1", "--month", "2024-02", "--json"])
+        result = runner.invoke(
+            app, ["org", "usage", "--org", "org_1", "--month", "2024-02", "--json"]
+        )
     assert result.exit_code == 0, result.output
     assert json.loads(result.output)["window"]["to"] == "2024-02-29"  # leap day included
 
@@ -227,7 +283,9 @@ def test_month_flag_rejects_bad_format():
         patch("machina_cli.commands.org.get_config", return_value=None),
         patch("machina_cli.commands.org.MachinaClient", _client(projects=_PROJECTS)),
     ):
-        result = runner.invoke(app, ["org", "usage", "--org", "org_1", "--month", "2026-13", "--json"])
+        result = runner.invoke(
+            app, ["org", "usage", "--org", "org_1", "--month", "2026-13", "--json"]
+        )
     assert result.exit_code == 1
     assert "YYYY-MM" in result.output
 

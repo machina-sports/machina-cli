@@ -71,8 +71,8 @@ import json
 import os
 import sys
 import time
-import urllib.request
 import urllib.error
+import urllib.request
 
 BASE = os.environ.get("CLIENT_API_URL", "").rstrip("/")
 TOKEN = os.environ.get("API_TOKEN", "")
@@ -83,11 +83,20 @@ MODEL = os.environ.get("MODEL", "gemini-3.1-flash-lite")
 # evidence reads its newest `updated`.
 MARKETS_DOC_NAME = os.environ.get("MARKETS_DOC_NAME", "entain-markets-tier3")
 KIT_DIR = os.path.dirname(os.path.abspath(__file__))
-GENAI = {"command": "invoke_prompt", "location": "global", "model": MODEL,
-         "name": "google-genai", "provider": "vertex_ai"}
-CTX_VARS = {"debugger": {"enabled": True}, "google-genai": {
-    "credential": "$TEMP_CONTEXT_VARIABLE_VERTEX_AI_CREDENTIAL",
-    "project_id": "$TEMP_CONTEXT_VARIABLE_VERTEX_AI_PROJECT_ID"}}
+GENAI = {
+    "command": "invoke_prompt",
+    "location": "global",
+    "model": MODEL,
+    "name": "google-genai",
+    "provider": "vertex_ai",
+}
+CTX_VARS = {
+    "debugger": {"enabled": True},
+    "google-genai": {
+        "credential": "$TEMP_CONTEXT_VARIABLE_VERTEX_AI_CREDENTIAL",
+        "project_id": "$TEMP_CONTEXT_VARIABLE_VERTEX_AI_PROJECT_ID",
+    },
+}
 
 
 def _belief_src():
@@ -103,14 +112,18 @@ def _scan_src_for_tenant():
 def _req(method, path, body=None):
     url = f"{BASE}/{path.lstrip('/')}"
     data = json.dumps(body).encode() if body is not None else None
-    req = urllib.request.Request(url, data=data, method=method,
-                                 headers={"X-Api-Token": TOKEN, "Content-Type": "application/json"})
+    req = urllib.request.Request(
+        url,
+        data=data,
+        method=method,
+        headers={"X-Api-Token": TOKEN, "Content-Type": "application/json"},
+    )
     try:
         with urllib.request.urlopen(req, timeout=200) as r:
             return json.loads(r.read() or "{}")
     except urllib.error.HTTPError as e:
         return {"status": False, "error": {"message": f"HTTP {e.code}: {e.read()[:200]}"}}
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:
         return {"status": False, "error": {"message": str(e)}}
 
 
@@ -128,8 +141,11 @@ def _agent_activation(name):
     d = _req("GET", f"agent/{name}").get("data", {})
     if not (isinstance(d, dict) and d.get("_id")):
         return None
-    return {"status": d.get("status"), "scheduled": d.get("scheduled"),
-            "frequency": (d.get("context") or {}).get("config-frequency")}
+    return {
+        "status": d.get("status"),
+        "scheduled": d.get("scheduled"),
+        "frequency": (d.get("context") or {}).get("config-frequency"),
+    }
 
 
 def _restore_activation(name, prev):
@@ -144,8 +160,10 @@ def _restore_activation(name, prev):
         body["context"] = dict(d.get("context") or {}, **{"config-frequency": prev["frequency"]})
     res = _req("PUT", f"agent/{d['_id']}", body)
     ok = res.get("status") in (True, "success")
-    print(f"  {'OK ' if ok else 'ERR'} agent/{name}: activation restored (active, scheduled={body['scheduled']})"
-          + ("" if ok else f"  -> {json.dumps(res.get('error'))[:120]}"))
+    print(
+        f"  {'OK ' if ok else 'ERR'} agent/{name}: activation restored (active, scheduled={body['scheduled']})"
+        + ("" if ok else f"  -> {json.dumps(res.get('error'))[:120]}")
+    )
 
 
 def _create(kind, body):
@@ -153,8 +171,10 @@ def _create(kind, body):
     _delete_by_name(kind, body["name"])
     res = _req("POST", kind, body)
     ok = res.get("status") in (True, "success")
-    print(f"  {'OK ' if ok else 'ERR'} {kind}/{body['name']}"
-          + ("" if ok else f"  -> {json.dumps(res.get('error'))[:120]}"))
+    print(
+        f"  {'OK ' if ok else 'ERR'} {kind}/{body['name']}"
+        + ("" if ok else f"  -> {json.dumps(res.get('error'))[:120]}")
+    )
     if ok and kind == "agent":
         _restore_activation(body["name"], prev)
     return ok
@@ -479,16 +499,22 @@ def notify_slack(request_data):
         return {"status": True, "data": {"notified": False, "error": str(e)[:150]}}
 '''
 
-SURFVAL = ("{'edge':'surface<->users','verdict':$.get('sv_verdict','unknown'),"
-           "'health':$.get('sv_health', {}),'heal_needed':$.get('sv_heal', False),"
-           "'healed':$.get('sv_healed', {}),"
-           # investigator: the belief state + the LLM's narration ride the same trail doc.
-           "'belief':$.get('sv_belief', {}),"
-           "'investigation':$.get('sv_investigation', {}).get('narrative',''),"
-           "'source':'posthog','generator':'surface-verify v1.1 (investigator)'}")
+SURFVAL = (
+    "{'edge':'surface<->users','verdict':$.get('sv_verdict','unknown'),"
+    "'health':$.get('sv_health', {}),'heal_needed':$.get('sv_heal', False),"
+    "'healed':$.get('sv_healed', {}),"
+    # investigator: the belief state + the LLM's narration ride the same trail doc.
+    "'belief':$.get('sv_belief', {}),"
+    "'investigation':$.get('sv_investigation', {}).get('narrative',''),"
+    "'source':'posthog','generator':'surface-verify v1.1 (investigator)'}"
+)
 
-INVESTIGATE_SCHEMA = {"title": "SurfaceInvestigation", "type": "object", "properties": {
-    "narrative": {"type": "string"}}, "required": ["narrative"]}
+INVESTIGATE_SCHEMA = {
+    "title": "SurfaceInvestigation",
+    "type": "object",
+    "properties": {"narrative": {"type": "string"}},
+    "required": ["narrative"],
+}
 INVESTIGATE_INSTR = (
     "You NARRATE a Context Graph investigator's belief state for an engineer reading Slack. "
     "_1-belief is a JSON belief: ranked hypotheses (cause, p, remedy, next_check), the evidence lines "
@@ -498,104 +524,173 @@ INVESTIGATE_INSTR = (
     "evidence lines in plain words (which signals moved the belief), (3) the single next check that would "
     "most change the picture, and the runner-up cause with its probability. If escalate is true, say in "
     "one clause why a human is needed. Terse, factual, no advice beyond the next check, no invented "
-    "evidence, no numbers that are not in _1-belief.")
+    "evidence, no numbers that are not in _1-belief."
+)
 
 
 def _workflow():
-    return {"name": "surface-verify", "title": "Surface Verify", "status": "active",
-            "description": "live-surface defense: PostHog signal -> verdict -> odds heal",
-            "context-variables": CTX_VARS,
-            "inputs": {"window_hours": "$.get('window_hours', 6)",
-                       "season_ids": "$.get('season_ids', ['sr:season:101177'])",
-                       # threshold overrides -- default to the calibrated values (see module
-                       # docstring), only used to force a verdict on demand for testing (e.g.
-                       # to prove the Slack notify fires end-to-end). GOTCHA: the workflow
-                       # engine's $.get(key, default) appears to treat 0 as "not provided" and
-                       # falls back to default -- pass a small non-zero value (e.g. 0.001), not
-                       # 0.0, to force degraded:errors. Confirmed live against enrichment-
-                       # production 2026-07-01.
-                       "session_floor": "$.get('session_floor', 80)",
-                       "odds_floor": "$.get('odds_floor', 0.02)",
-                       "err_ceiling": "$.get('err_ceiling', 0.08)",
-                       # budget cap: stop re-triggering the (real, bwin-calling) odds-heal
-                       # workflow after this many CONSECUTIVE degraded:odds scans -- see
-                       # trigger_odds_heal's docstring.
-                       "max_heal_attempts": "$.get('max_heal_attempts', 3)"},
-            "outputs": {"verdict": "$.get('sv_verdict', 'unknown')",
-                        "health": "$.get('sv_health', {})", "workflow-status": "'executed'"},
-            "tasks": [
-                {"name": "scan", "type": "connector",
-                 "connector": {"command": "scan_surface", "name": "surface-verify-tools"},
-                 "inputs": {"posthog_key": "$TEMP_CONTEXT_VARIABLE_POSTHOG_QUERY_KEY",
-                            "posthog_project": "'257767'",
-                            "window_hours": "$.get('window_hours', 6)",
-                            "session_floor": "$.get('session_floor', 80)",
-                            "odds_floor": "$.get('odds_floor', 0.02)",
-                            "err_ceiling": "$.get('err_ceiling', 0.08)"},
-                 "outputs": {"sv_health": "$.get('health')", "sv_verdict": "$.get('verdict')",
-                             "sv_heal": "$.get('heal_needed')"}},
-                # investigator (belief.py): a distribution over the causes of a degraded verdict.
-                # Runs BEFORE heal (heal reads `action`) and before save-health.
-                {"name": "investigate", "type": "connector",
-                 "connector": {"command": "investigate_surface", "name": "surface-verify-tools"},
-                 "inputs": {"health": "$.get('sv_health', {})", "verdict": "$.get('sv_verdict', 'unknown')",
-                            "max_heal_attempts": "$.get('max_heal_attempts', 3)"},
-                 "outputs": {"sv_belief": "$.get('belief', {})"}},
-                # the LLM narrates the belief for Slack -- only when there is an incident with a catalog
-                {"name": "surface-investigate-eval", "type": "prompt", "connector": GENAI,
-                 "condition": "len($.get('sv_belief', {}).get('hypotheses', [])) > 0",
-                 "inputs": {"_1-belief": "$.get('sv_belief', {})", "_2-health": "$.get('sv_health', {})"},
-                 "outputs": {"sv_investigation": "$"}},
-                # auto-heal: only fires when scan said degraded:odds (and the investigator did not say skip)
-                {"name": "heal", "type": "connector",
-                 "condition": "$.get('sv_heal', False) == True",
-                 "connector": {"command": "trigger_odds_heal", "name": "surface-verify-tools"},
-                 "inputs": {"heal_needed": "$.get('sv_heal', False)",
-                            "belief": "$.get('sv_belief', {})",
-                            "season_ids": "$.get('season_ids', ['sr:season:101177'])",
-                            "max_heal_attempts": "$.get('max_heal_attempts', 3)"},
-                 "outputs": {"sv_healed": "$"}},
-                # runs before save-health so it still reads the PREVIOUS scan's
-                # verdict (for transition detection) -- see notify_slack docstring.
-                # Always runs (no condition): it also fires the "recovered" message,
-                # which only makes sense when heal_needed is False.
-                {"name": "notify", "type": "connector",
-                 "connector": {"command": "notify_slack", "name": "surface-verify-tools"},
-                 "inputs": {"verdict": "$.get('sv_verdict', 'unknown')",
-                            "health": "$.get('sv_health', {})",
-                            "healed": "$.get('sv_healed', {})",
-                            "belief": "$.get('sv_belief', {})",
-                            "narrative": "$.get('sv_investigation', {}).get('narrative', '')",
-                            "webhook_url": "$TEMP_CONTEXT_VARIABLE_SLACK_WEBHOOK_URL"},
-                 "outputs": {"sv_notified": "$"}},
-                {"name": "save-health", "type": "document",
-                 "config": {"action": "save", "embed-vector": False, "force-update": True},
-                 "documents": {"context_graph_surface_health": SURFVAL}},
-            ]}
+    return {
+        "name": "surface-verify",
+        "title": "Surface Verify",
+        "status": "active",
+        "description": "live-surface defense: PostHog signal -> verdict -> odds heal",
+        "context-variables": CTX_VARS,
+        "inputs": {
+            "window_hours": "$.get('window_hours', 6)",
+            "season_ids": "$.get('season_ids', ['sr:season:101177'])",
+            # threshold overrides -- default to the calibrated values (see module
+            # docstring), only used to force a verdict on demand for testing (e.g.
+            # to prove the Slack notify fires end-to-end). GOTCHA: the workflow
+            # engine's $.get(key, default) appears to treat 0 as "not provided" and
+            # falls back to default -- pass a small non-zero value (e.g. 0.001), not
+            # 0.0, to force degraded:errors. Confirmed live against enrichment-
+            # production 2026-07-01.
+            "session_floor": "$.get('session_floor', 80)",
+            "odds_floor": "$.get('odds_floor', 0.02)",
+            "err_ceiling": "$.get('err_ceiling', 0.08)",
+            # budget cap: stop re-triggering the (real, bwin-calling) odds-heal
+            # workflow after this many CONSECUTIVE degraded:odds scans -- see
+            # trigger_odds_heal's docstring.
+            "max_heal_attempts": "$.get('max_heal_attempts', 3)",
+        },
+        "outputs": {
+            "verdict": "$.get('sv_verdict', 'unknown')",
+            "health": "$.get('sv_health', {})",
+            "workflow-status": "'executed'",
+        },
+        "tasks": [
+            {
+                "name": "scan",
+                "type": "connector",
+                "connector": {"command": "scan_surface", "name": "surface-verify-tools"},
+                "inputs": {
+                    "posthog_key": "$TEMP_CONTEXT_VARIABLE_POSTHOG_QUERY_KEY",
+                    "posthog_project": "'257767'",
+                    "window_hours": "$.get('window_hours', 6)",
+                    "session_floor": "$.get('session_floor', 80)",
+                    "odds_floor": "$.get('odds_floor', 0.02)",
+                    "err_ceiling": "$.get('err_ceiling', 0.08)",
+                },
+                "outputs": {
+                    "sv_health": "$.get('health')",
+                    "sv_verdict": "$.get('verdict')",
+                    "sv_heal": "$.get('heal_needed')",
+                },
+            },
+            # investigator (belief.py): a distribution over the causes of a degraded verdict.
+            # Runs BEFORE heal (heal reads `action`) and before save-health.
+            {
+                "name": "investigate",
+                "type": "connector",
+                "connector": {"command": "investigate_surface", "name": "surface-verify-tools"},
+                "inputs": {
+                    "health": "$.get('sv_health', {})",
+                    "verdict": "$.get('sv_verdict', 'unknown')",
+                    "max_heal_attempts": "$.get('max_heal_attempts', 3)",
+                },
+                "outputs": {"sv_belief": "$.get('belief', {})"},
+            },
+            # the LLM narrates the belief for Slack -- only when there is an incident with a catalog
+            {
+                "name": "surface-investigate-eval",
+                "type": "prompt",
+                "connector": GENAI,
+                "condition": "len($.get('sv_belief', {}).get('hypotheses', [])) > 0",
+                "inputs": {
+                    "_1-belief": "$.get('sv_belief', {})",
+                    "_2-health": "$.get('sv_health', {})",
+                },
+                "outputs": {"sv_investigation": "$"},
+            },
+            # auto-heal: only fires when scan said degraded:odds (and the investigator did not say skip)
+            {
+                "name": "heal",
+                "type": "connector",
+                "condition": "$.get('sv_heal', False) == True",
+                "connector": {"command": "trigger_odds_heal", "name": "surface-verify-tools"},
+                "inputs": {
+                    "heal_needed": "$.get('sv_heal', False)",
+                    "belief": "$.get('sv_belief', {})",
+                    "season_ids": "$.get('season_ids', ['sr:season:101177'])",
+                    "max_heal_attempts": "$.get('max_heal_attempts', 3)",
+                },
+                "outputs": {"sv_healed": "$"},
+            },
+            # runs before save-health so it still reads the PREVIOUS scan's
+            # verdict (for transition detection) -- see notify_slack docstring.
+            # Always runs (no condition): it also fires the "recovered" message,
+            # which only makes sense when heal_needed is False.
+            {
+                "name": "notify",
+                "type": "connector",
+                "connector": {"command": "notify_slack", "name": "surface-verify-tools"},
+                "inputs": {
+                    "verdict": "$.get('sv_verdict', 'unknown')",
+                    "health": "$.get('sv_health', {})",
+                    "healed": "$.get('sv_healed', {})",
+                    "belief": "$.get('sv_belief', {})",
+                    "narrative": "$.get('sv_investigation', {}).get('narrative', '')",
+                    "webhook_url": "$TEMP_CONTEXT_VARIABLE_SLACK_WEBHOOK_URL",
+                },
+                "outputs": {"sv_notified": "$"},
+            },
+            {
+                "name": "save-health",
+                "type": "document",
+                "config": {"action": "save", "embed-vector": False, "force-update": True},
+                "documents": {"context_graph_surface_health": SURFVAL},
+            },
+        ],
+    }
 
 
 def definitions():
-    tools = {"name": "surface-verify-tools", "title": "Surface Verify Tools", "status": "active",
-             "description": "PostHog live-surface scanner + odds heal trigger",
-             "filename": "surface_verify.py", "filetype": "pyscript",
-             "filecontent": _scan_src_for_tenant() + "\n\n# --- embedded verbatim from belief.py (investigator) ---\n" + _belief_src(),
-             "commands": [{"name": "ScanSurface", "value": "scan_surface"},
-                          {"name": "InvestigateSurface", "value": "investigate_surface"},
-                          {"name": "TriggerOddsHeal", "value": "trigger_odds_heal"},
-                          {"name": "NotifySlack", "value": "notify_slack"}]}
-    investigate_eval = {"name": "surface-investigate-eval", "title": "Surface Investigate Eval", "type": "prompt",
-                        "status": "active",
-                        "description": "narrates the surface investigator's belief state (code decides, LLM narrates)",
-                        "instruction": INVESTIGATE_INSTR, "schema": INVESTIGATE_SCHEMA}
+    tools = {
+        "name": "surface-verify-tools",
+        "title": "Surface Verify Tools",
+        "status": "active",
+        "description": "PostHog live-surface scanner + odds heal trigger",
+        "filename": "surface_verify.py",
+        "filetype": "pyscript",
+        "filecontent": _scan_src_for_tenant()
+        + "\n\n# --- embedded verbatim from belief.py (investigator) ---\n"
+        + _belief_src(),
+        "commands": [
+            {"name": "ScanSurface", "value": "scan_surface"},
+            {"name": "InvestigateSurface", "value": "investigate_surface"},
+            {"name": "TriggerOddsHeal", "value": "trigger_odds_heal"},
+            {"name": "NotifySlack", "value": "notify_slack"},
+        ],
+    }
+    investigate_eval = {
+        "name": "surface-investigate-eval",
+        "title": "Surface Investigate Eval",
+        "type": "prompt",
+        "status": "active",
+        "description": "narrates the surface investigator's belief state (code decides, LLM narrates)",
+        "instruction": INVESTIGATE_INSTR,
+        "schema": INVESTIGATE_SCHEMA,
+    }
     wf = _workflow()
     # self-evolving: a scheduled sweep of the live surface. INACTIVE by default — set
     # status:active + tune config-frequency to enable continuous defense (shared pod).
-    beat = {"name": "surface-watch-beat", "title": "Surface Watch Beat", "status": "inactive",
-            "scheduled": False, "description": "continuous live-surface defense (set status:active to enable)",
-            "context": {"config-frequency": 30}, "context-agent": {"window_hours": "$.get('window_hours', 6)"},
-            "workflows": [{"name": "surface-verify", "description": "surface<->users defense",
-                           "inputs": {"window_hours": "$.get('window_hours', 6)"},
-                           "outputs": {"verdict": "$.get('verdict', 'unknown')"}}]}
+    beat = {
+        "name": "surface-watch-beat",
+        "title": "Surface Watch Beat",
+        "status": "inactive",
+        "scheduled": False,
+        "description": "continuous live-surface defense (set status:active to enable)",
+        "context": {"config-frequency": 30},
+        "context-agent": {"window_hours": "$.get('window_hours', 6)"},
+        "workflows": [
+            {
+                "name": "surface-verify",
+                "description": "surface<->users defense",
+                "inputs": {"window_hours": "$.get('window_hours', 6)"},
+                "outputs": {"verdict": "$.get('verdict', 'unknown')"},
+            }
+        ],
+    }
     return [("connector", tools), ("prompt", investigate_eval), ("workflow", wf), ("agent", beat)]
 
 
@@ -606,21 +701,47 @@ def _run_once():
     print("  workflow status:", r.get("status"))
     # read back the persisted surface-health doc
     time.sleep(2)
-    d = _req("POST", "document/search",
-             {"filters": {"name": "context_graph_surface_health"}, "sorters": ["created", -1], "page_size": 1}).get("data", [])
+    d = _req(
+        "POST",
+        "document/search",
+        {
+            "filters": {"name": "context_graph_surface_health"},
+            "sorters": ["created", -1],
+            "page_size": 1,
+        },
+    ).get("data", [])
     rows = d.get("data") if isinstance(d, dict) else d
     if rows:
         v = rows[0].get("value") or {}
         h = v.get("health") or {}
         print("\n=== Surface health (saved) ===")
         print("  verdict   :", v.get("verdict"))
-        print("  signals   :", json.dumps({k: h.get(k) for k in ("users", "odds_viewed", "chat_err", "odds_per_user", "err_per_user", "window_hours")}, ensure_ascii=False))
+        print(
+            "  signals   :",
+            json.dumps(
+                {
+                    k: h.get(k)
+                    for k in (
+                        "users",
+                        "odds_viewed",
+                        "chat_err",
+                        "odds_per_user",
+                        "err_per_user",
+                        "window_hours",
+                    )
+                },
+                ensure_ascii=False,
+            ),
+        )
         if v.get("heal_needed"):
             print("  >> HEAL triggered:", json.dumps(v.get("healed"))[:200])
         bl = v.get("belief") or {}
         if bl.get("incident"):
             print("  investigator:", bl.get("explain", ""))
-            print("  decision  : action=%s escalate=%s %s" % (bl.get("action"), bl.get("escalate"), bl.get("escalate_reason") or ""))
+            print(
+                "  decision  : action=%s escalate=%s %s"
+                % (bl.get("action"), bl.get("escalate"), bl.get("escalate_reason") or "")
+            )
             if v.get("investigation"):
                 print("  narrative :", v.get("investigation"))
     else:
@@ -646,8 +767,14 @@ def main():
         # Same posture as the PostHog key: a config document notify_slack reads at
         # runtime, not baked into the workflow. Re-running provisioning updates it
         # (idempotent, like every other resource in `defs`).
-        _create("document", {"name": "slack-notify-config", "status": "active",
-                              "value": {"webhook_url": SLACK_WEBHOOK_URL}})
+        _create(
+            "document",
+            {
+                "name": "slack-notify-config",
+                "status": "active",
+                "value": {"webhook_url": SLACK_WEBHOOK_URL},
+            },
+        )
     print("\nDone." if ok else "\nDone with errors — check output above.")
     if "--run" in sys.argv:
         _run_once()

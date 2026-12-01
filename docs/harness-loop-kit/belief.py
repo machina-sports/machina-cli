@@ -34,6 +34,7 @@ Edges covered (v0):
 The odds and surface catalogs were written from the scanners' semantics and the known
 failure modes, not from a live incident yet -- treat their numbers as a starting prior.
 """
+
 import math
 
 BELIEF_VERSION = "belief v0"
@@ -61,87 +62,154 @@ REFRESH_STALE_HOURS = 12.0
 #   verdicts         (verdict edges) the verdicts this hypothesis explains
 HYPOTHESES = {
     "analysis<->fixture": [
-        {"cause": "pipeline_batch_inheritance", "prior": 0.40,
-         "label": "the enrich pipeline copies one fixture's analysis across a whole batch (#705 class)",
-         "remedy": "re-research each affected fixture (symptom); fix the batch step (root cause)",
-         "automatable": True, "root_cause_human": True,
-         "next_check": "do NEW collapsed groups keep appearing after heal rounds?"},
-        {"cause": "stale_backlog_draining", "prior": 0.30,
-         "label": "a one-off misattribution backlog that re-research is draining",
-         "remedy": "keep re-researching; the backlog drains across scheduled scans",
-         "automatable": True,
-         "next_check": "does the broken count drop after each heal round?"},
-        {"cause": "not_live_false_positive", "prior": 0.15,
-         "label": "the flagged fixtures are finished or status-less; no upcoming page is affected",
-         "remedy": "none (not a live defect) -- verify the fixture statuses",
-         "automatable": False, "not_a_defect": True,
-         "next_check": "are the flagged fixtures really upcoming matches?"},
-        {"cause": "heal_mechanism_failing", "prior": 0.15,
-         "label": "heal dispatches error out or never run (agent inactive, workflow missing)",
-         "remedy": "inspect context-heal-runner dispatches and executions",
-         "automatable": False, "root_cause_human": True, "needs_heal": True,
-         "next_check": "did the last dispatches error, or is the heal-runner missing?"},
+        {
+            "cause": "pipeline_batch_inheritance",
+            "prior": 0.40,
+            "label": "the enrich pipeline copies one fixture's analysis across a whole batch (#705 class)",
+            "remedy": "re-research each affected fixture (symptom); fix the batch step (root cause)",
+            "automatable": True,
+            "root_cause_human": True,
+            "next_check": "do NEW collapsed groups keep appearing after heal rounds?",
+        },
+        {
+            "cause": "stale_backlog_draining",
+            "prior": 0.30,
+            "label": "a one-off misattribution backlog that re-research is draining",
+            "remedy": "keep re-researching; the backlog drains across scheduled scans",
+            "automatable": True,
+            "next_check": "does the broken count drop after each heal round?",
+        },
+        {
+            "cause": "not_live_false_positive",
+            "prior": 0.15,
+            "label": "the flagged fixtures are finished or status-less; no upcoming page is affected",
+            "remedy": "none (not a live defect) -- verify the fixture statuses",
+            "automatable": False,
+            "not_a_defect": True,
+            "next_check": "are the flagged fixtures really upcoming matches?",
+        },
+        {
+            "cause": "heal_mechanism_failing",
+            "prior": 0.15,
+            "label": "heal dispatches error out or never run (agent inactive, workflow missing)",
+            "remedy": "inspect context-heal-runner dispatches and executions",
+            "automatable": False,
+            "root_cause_human": True,
+            "needs_heal": True,
+            "next_check": "did the last dispatches error, or is the heal-runner missing?",
+        },
     ],
     "odd<->market<->fixture": [
-        {"cause": "refresh_merge_collision", "prior": 0.35,
-         "label": "the markets refresh merged options from two fixtures into one market doc",
-         "remedy": "fix the refresh merge step; re-run the markets refresh for the affected seasons",
-         "automatable": False, "root_cause_human": True,
-         "next_check": "do flagged docs mix two team pairings, and do new ones keep appearing?"},
-        {"cause": "bookmaker_id_remap", "prior": 0.25,
-         "label": "the bookmaker re-issued a fixture id: the doc's declared id lags the options' id, same teams",
-         "remedy": "re-run the markets refresh so the declared id catches up",
-         "automatable": False, "root_cause_human": True,
-         "next_check": "is the mismatch id-only (one pairing, one other id) rather than mixed content?"},
-        {"cause": "multi_fixture_market_expected", "prior": 0.25,
-         "label": "outright / group / special markets legitimately span several fixtures",
-         "remedy": "none (not a defect) -- exclude outright-like market types from the edge",
-         "automatable": False, "not_a_defect": True,
-         "next_check": "are the flagged market types outright-like rather than match markets?"},
-        {"cause": "stale_unrefreshed_markets", "prior": 0.15,
-         "label": "the markets refresh has not run for a while; the docs are frozen in a past incident",
-         "remedy": "check the refresh agent; run the markets refresh",
-         "automatable": False, "root_cause_human": True,
-         "next_check": "how old is the newest market doc?"},
+        {
+            "cause": "refresh_merge_collision",
+            "prior": 0.35,
+            "label": "the markets refresh merged options from two fixtures into one market doc",
+            "remedy": "fix the refresh merge step; re-run the markets refresh for the affected seasons",
+            "automatable": False,
+            "root_cause_human": True,
+            "next_check": "do flagged docs mix two team pairings, and do new ones keep appearing?",
+        },
+        {
+            "cause": "bookmaker_id_remap",
+            "prior": 0.25,
+            "label": "the bookmaker re-issued a fixture id: the doc's declared id lags the options' id, same teams",
+            "remedy": "re-run the markets refresh so the declared id catches up",
+            "automatable": False,
+            "root_cause_human": True,
+            "next_check": "is the mismatch id-only (one pairing, one other id) rather than mixed content?",
+        },
+        {
+            "cause": "multi_fixture_market_expected",
+            "prior": 0.25,
+            "label": "outright / group / special markets legitimately span several fixtures",
+            "remedy": "none (not a defect) -- exclude outright-like market types from the edge",
+            "automatable": False,
+            "not_a_defect": True,
+            "next_check": "are the flagged market types outright-like rather than match markets?",
+        },
+        {
+            "cause": "stale_unrefreshed_markets",
+            "prior": 0.15,
+            "label": "the markets refresh has not run for a while; the docs are frozen in a past incident",
+            "remedy": "check the refresh agent; run the markets refresh",
+            "automatable": False,
+            "root_cause_human": True,
+            "next_check": "how old is the newest market doc?",
+        },
     ],
     "surface<->users": [
         # degraded:odds -- real users are not seeing odds
-        {"cause": "markets_not_refreshed", "prior": 0.40, "verdicts": ("degraded:odds",),
-         "label": "odds are stale or missing because the markets refresh stopped running",
-         "remedy": "re-run the markets refresh (the odds heal)",
-         "automatable": True,
-         "next_check": "does odds/session recover after the refresh runs?"},
-        {"cause": "bookmaker_api_failure", "prior": 0.25, "verdicts": ("degraded:odds",),
-         "label": "the refresh runs but the bookmaker API fails or returns nothing",
-         "remedy": "check bookmaker credentials and API status",
-         "automatable": False, "root_cause_human": True, "needs_heal": True,
-         "next_check": "did the refresh error out, or run without bringing the odds back?"},
-        {"cause": "widget_regression", "prior": 0.20, "verdicts": ("degraded:odds",),
-         "label": "odds exist and are fresh, but the widget no longer renders or emits its event",
-         "remedy": "inspect the latest frontend release and the widget",
-         "automatable": False, "root_cause_human": True,
-         "next_check": "are markets fresh while odds/session stays collapsed?"},
-        {"cause": "traffic_mix_shift", "prior": 0.15, "verdicts": ("degraded:odds",),
-         "label": "a surge of sessions from a surface without the widget (in-app webview, campaign traffic)",
-         "remedy": "none (not a defect of the odds) -- segment the metric by surface",
-         "automatable": False, "not_a_defect": True,
-         "next_check": "did sessions spike while errors stayed normal?"},
+        {
+            "cause": "markets_not_refreshed",
+            "prior": 0.40,
+            "verdicts": ("degraded:odds",),
+            "label": "odds are stale or missing because the markets refresh stopped running",
+            "remedy": "re-run the markets refresh (the odds heal)",
+            "automatable": True,
+            "next_check": "does odds/session recover after the refresh runs?",
+        },
+        {
+            "cause": "bookmaker_api_failure",
+            "prior": 0.25,
+            "verdicts": ("degraded:odds",),
+            "label": "the refresh runs but the bookmaker API fails or returns nothing",
+            "remedy": "check bookmaker credentials and API status",
+            "automatable": False,
+            "root_cause_human": True,
+            "needs_heal": True,
+            "next_check": "did the refresh error out, or run without bringing the odds back?",
+        },
+        {
+            "cause": "widget_regression",
+            "prior": 0.20,
+            "verdicts": ("degraded:odds",),
+            "label": "odds exist and are fresh, but the widget no longer renders or emits its event",
+            "remedy": "inspect the latest frontend release and the widget",
+            "automatable": False,
+            "root_cause_human": True,
+            "next_check": "are markets fresh while odds/session stays collapsed?",
+        },
+        {
+            "cause": "traffic_mix_shift",
+            "prior": 0.15,
+            "verdicts": ("degraded:odds",),
+            "label": "a surge of sessions from a surface without the widget (in-app webview, campaign traffic)",
+            "remedy": "none (not a defect of the odds) -- segment the metric by surface",
+            "automatable": False,
+            "not_a_defect": True,
+            "next_check": "did sessions spike while errors stayed normal?",
+        },
         # degraded:errors -- chat errors / exceptions per session spiked
-        {"cause": "frontend_regression", "prior": 0.40, "verdicts": ("degraded:errors",),
-         "label": "a release introduced client-side exceptions",
-         "remedy": "inspect the latest frontend deploy; roll back if needed",
-         "automatable": False, "root_cause_human": True,
-         "next_check": "are exceptions (not chat errors) the bulk of the spike?"},
-        {"cause": "upstream_chat_failures", "prior": 0.40, "verdicts": ("degraded:errors",),
-         "label": "the chat backend or the LLM provider is failing requests",
-         "remedy": "check the pod's workflow executions and the provider status",
-         "automatable": False, "root_cause_human": True,
-         "next_check": "are chat errors (not exceptions) the bulk of the spike?"},
-        {"cause": "abusive_traffic", "prior": 0.20, "verdicts": ("degraded:errors",),
-         "label": "a burst of sessions producing errors (bots, abuse)",
-         "remedy": "inspect traffic sources; rate-limit",
-         "automatable": False, "root_cause_human": True,
-         "next_check": "did sessions spike together with the errors?"},
+        {
+            "cause": "frontend_regression",
+            "prior": 0.40,
+            "verdicts": ("degraded:errors",),
+            "label": "a release introduced client-side exceptions",
+            "remedy": "inspect the latest frontend deploy; roll back if needed",
+            "automatable": False,
+            "root_cause_human": True,
+            "next_check": "are exceptions (not chat errors) the bulk of the spike?",
+        },
+        {
+            "cause": "upstream_chat_failures",
+            "prior": 0.40,
+            "verdicts": ("degraded:errors",),
+            "label": "the chat backend or the LLM provider is failing requests",
+            "remedy": "check the pod's workflow executions and the provider status",
+            "automatable": False,
+            "root_cause_human": True,
+            "next_check": "are chat errors (not exceptions) the bulk of the spike?",
+        },
+        {
+            "cause": "abusive_traffic",
+            "prior": 0.20,
+            "verdicts": ("degraded:errors",),
+            "label": "a burst of sessions producing errors (bots, abuse)",
+            "remedy": "inspect traffic sources; rate-limit",
+            "automatable": False,
+            "root_cause_human": True,
+            "next_check": "did sessions spike together with the errors?",
+        },
     ],
 }
 
@@ -151,68 +219,170 @@ HYPOTHESES = {
 # matters is the direction and the audit trail, not precision.
 LIKELIHOOD = {
     # --- generic: did the last heal round move the incident? (only observable after a heal)
-    "progress=improved": {"pipeline_batch_inheritance": 0.50, "stale_backlog_draining": 0.90,
-                          "not_live_false_positive": 0.20, "heal_mechanism_failing": 0.10},
-    "progress=stuck_1": {"pipeline_batch_inheritance": 0.50, "stale_backlog_draining": 0.15,
-                         "not_live_false_positive": 0.80, "heal_mechanism_failing": 0.90,
-                         "markets_not_refreshed": 0.15, "bookmaker_api_failure": 0.80,
-                         "widget_regression": 0.85, "traffic_mix_shift": 0.80},
-    "progress=stuck_2plus": {"pipeline_batch_inheritance": 0.50, "stale_backlog_draining": 0.03,
-                             "not_live_false_positive": 0.85, "heal_mechanism_failing": 0.95,
-                             "markets_not_refreshed": 0.05, "bookmaker_api_failure": 0.90,
-                             "widget_regression": 0.90, "traffic_mix_shift": 0.85},
+    "progress=improved": {
+        "pipeline_batch_inheritance": 0.50,
+        "stale_backlog_draining": 0.90,
+        "not_live_false_positive": 0.20,
+        "heal_mechanism_failing": 0.10,
+    },
+    "progress=stuck_1": {
+        "pipeline_batch_inheritance": 0.50,
+        "stale_backlog_draining": 0.15,
+        "not_live_false_positive": 0.80,
+        "heal_mechanism_failing": 0.90,
+        "markets_not_refreshed": 0.15,
+        "bookmaker_api_failure": 0.80,
+        "widget_regression": 0.85,
+        "traffic_mix_shift": 0.80,
+    },
+    "progress=stuck_2plus": {
+        "pipeline_batch_inheritance": 0.50,
+        "stale_backlog_draining": 0.03,
+        "not_live_false_positive": 0.85,
+        "heal_mechanism_failing": 0.95,
+        "markets_not_refreshed": 0.05,
+        "bookmaker_api_failure": 0.90,
+        "widget_regression": 0.90,
+        "traffic_mix_shift": 0.85,
+    },
     # --- generic: are the flagged items the same ones as last scan, or freshly broken?
-    "new_groups=new_breakage": {"pipeline_batch_inheritance": 0.80, "stale_backlog_draining": 0.15,
-                                "not_live_false_positive": 0.30, "heal_mechanism_failing": 0.30,
-                                "refresh_merge_collision": 0.80, "bookmaker_id_remap": 0.60,
-                                "multi_fixture_market_expected": 0.30, "stale_unrefreshed_markets": 0.20},
-    "new_groups=same_set": {"pipeline_batch_inheritance": 0.20, "stale_backlog_draining": 0.85,
-                            "not_live_false_positive": 0.70, "heal_mechanism_failing": 0.70},
+    "new_groups=new_breakage": {
+        "pipeline_batch_inheritance": 0.80,
+        "stale_backlog_draining": 0.15,
+        "not_live_false_positive": 0.30,
+        "heal_mechanism_failing": 0.30,
+        "refresh_merge_collision": 0.80,
+        "bookmaker_id_remap": 0.60,
+        "multi_fixture_market_expected": 0.30,
+        "stale_unrefreshed_markets": 0.20,
+    },
+    "new_groups=same_set": {
+        "pipeline_batch_inheritance": 0.20,
+        "stale_backlog_draining": 0.85,
+        "not_live_false_positive": 0.70,
+        "heal_mechanism_failing": 0.70,
+    },
     # --- generic: did the heal dispatches themselves succeed last round?
-    "dispatch=errors": {"pipeline_batch_inheritance": 0.20, "stale_backlog_draining": 0.20,
-                        "not_live_false_positive": 0.20, "heal_mechanism_failing": 0.90,
-                        "markets_not_refreshed": 0.30, "bookmaker_api_failure": 0.90,
-                        "widget_regression": 0.10, "traffic_mix_shift": 0.10},
-    "dispatch=clean": {"pipeline_batch_inheritance": 0.80, "stale_backlog_draining": 0.80,
-                       "not_live_false_positive": 0.80, "heal_mechanism_failing": 0.10,
-                       "markets_not_refreshed": 0.70, "bookmaker_api_failure": 0.40,
-                       "widget_regression": 0.90, "traffic_mix_shift": 0.90},
+    "dispatch=errors": {
+        "pipeline_batch_inheritance": 0.20,
+        "stale_backlog_draining": 0.20,
+        "not_live_false_positive": 0.20,
+        "heal_mechanism_failing": 0.90,
+        "markets_not_refreshed": 0.30,
+        "bookmaker_api_failure": 0.90,
+        "widget_regression": 0.10,
+        "traffic_mix_shift": 0.10,
+    },
+    "dispatch=clean": {
+        "pipeline_batch_inheritance": 0.80,
+        "stale_backlog_draining": 0.80,
+        "not_live_false_positive": 0.80,
+        "heal_mechanism_failing": 0.10,
+        "markets_not_refreshed": 0.70,
+        "bookmaker_api_failure": 0.40,
+        "widget_regression": 0.90,
+        "traffic_mix_shift": 0.90,
+    },
     # --- analysis<->fixture: do we KNOW the flagged fixtures are upcoming? one pipeline batch?
-    "status=mostly_unknown": {"pipeline_batch_inheritance": 0.30, "stale_backlog_draining": 0.30,
-                              "not_live_false_positive": 0.90, "heal_mechanism_failing": 0.30},
-    "status=known_live": {"pipeline_batch_inheritance": 0.70, "stale_backlog_draining": 0.70,
-                          "not_live_false_positive": 0.10, "heal_mechanism_failing": 0.70},
-    "batch=signature": {"pipeline_batch_inheritance": 0.85, "stale_backlog_draining": 0.40,
-                        "not_live_false_positive": 0.40, "heal_mechanism_failing": 0.40},
-    "batch=spread": {"pipeline_batch_inheritance": 0.15, "stale_backlog_draining": 0.60,
-                     "not_live_false_positive": 0.60, "heal_mechanism_failing": 0.60},
+    "status=mostly_unknown": {
+        "pipeline_batch_inheritance": 0.30,
+        "stale_backlog_draining": 0.30,
+        "not_live_false_positive": 0.90,
+        "heal_mechanism_failing": 0.30,
+    },
+    "status=known_live": {
+        "pipeline_batch_inheritance": 0.70,
+        "stale_backlog_draining": 0.70,
+        "not_live_false_positive": 0.10,
+        "heal_mechanism_failing": 0.70,
+    },
+    "batch=signature": {
+        "pipeline_batch_inheritance": 0.85,
+        "stale_backlog_draining": 0.40,
+        "not_live_false_positive": 0.40,
+        "heal_mechanism_failing": 0.40,
+    },
+    "batch=spread": {
+        "pipeline_batch_inheritance": 0.15,
+        "stale_backlog_draining": 0.60,
+        "not_live_false_positive": 0.60,
+        "heal_mechanism_failing": 0.60,
+    },
     # --- odd<->market<->fixture: what kind of mismatch, what kind of market, how old
-    "mismatch=content": {"refresh_merge_collision": 0.90, "bookmaker_id_remap": 0.15,
-                         "multi_fixture_market_expected": 0.70, "stale_unrefreshed_markets": 0.50},
-    "mismatch=id_only": {"refresh_merge_collision": 0.10, "bookmaker_id_remap": 0.85,
-                         "multi_fixture_market_expected": 0.30, "stale_unrefreshed_markets": 0.50},
-    "market_types=outright_like": {"refresh_merge_collision": 0.20, "bookmaker_id_remap": 0.20,
-                                   "multi_fixture_market_expected": 0.90, "stale_unrefreshed_markets": 0.40},
-    "market_types=match_like": {"refresh_merge_collision": 0.80, "bookmaker_id_remap": 0.80,
-                                "multi_fixture_market_expected": 0.10, "stale_unrefreshed_markets": 0.60},
+    "mismatch=content": {
+        "refresh_merge_collision": 0.90,
+        "bookmaker_id_remap": 0.15,
+        "multi_fixture_market_expected": 0.70,
+        "stale_unrefreshed_markets": 0.50,
+    },
+    "mismatch=id_only": {
+        "refresh_merge_collision": 0.10,
+        "bookmaker_id_remap": 0.85,
+        "multi_fixture_market_expected": 0.30,
+        "stale_unrefreshed_markets": 0.50,
+    },
+    "market_types=outright_like": {
+        "refresh_merge_collision": 0.20,
+        "bookmaker_id_remap": 0.20,
+        "multi_fixture_market_expected": 0.90,
+        "stale_unrefreshed_markets": 0.40,
+    },
+    "market_types=match_like": {
+        "refresh_merge_collision": 0.80,
+        "bookmaker_id_remap": 0.80,
+        "multi_fixture_market_expected": 0.10,
+        "stale_unrefreshed_markets": 0.60,
+    },
     # --- refresh age (odds edge AND surface degraded:odds): how old is the newest market doc?
-    "refresh_age=stale": {"refresh_merge_collision": 0.40, "bookmaker_id_remap": 0.40,
-                          "multi_fixture_market_expected": 0.50, "stale_unrefreshed_markets": 0.90,
-                          "markets_not_refreshed": 0.90, "bookmaker_api_failure": 0.70,
-                          "widget_regression": 0.20, "traffic_mix_shift": 0.40},
-    "refresh_age=fresh": {"refresh_merge_collision": 0.60, "bookmaker_id_remap": 0.60,
-                          "multi_fixture_market_expected": 0.50, "stale_unrefreshed_markets": 0.10,
-                          "markets_not_refreshed": 0.10, "bookmaker_api_failure": 0.30,
-                          "widget_regression": 0.80, "traffic_mix_shift": 0.60},
+    "refresh_age=stale": {
+        "refresh_merge_collision": 0.40,
+        "bookmaker_id_remap": 0.40,
+        "multi_fixture_market_expected": 0.50,
+        "stale_unrefreshed_markets": 0.90,
+        "markets_not_refreshed": 0.90,
+        "bookmaker_api_failure": 0.70,
+        "widget_regression": 0.20,
+        "traffic_mix_shift": 0.40,
+    },
+    "refresh_age=fresh": {
+        "refresh_merge_collision": 0.60,
+        "bookmaker_id_remap": 0.60,
+        "multi_fixture_market_expected": 0.50,
+        "stale_unrefreshed_markets": 0.10,
+        "markets_not_refreshed": 0.10,
+        "bookmaker_api_failure": 0.30,
+        "widget_regression": 0.80,
+        "traffic_mix_shift": 0.60,
+    },
     # --- surface<->users: traffic shape and error mix
-    "sessions=spike": {"markets_not_refreshed": 0.30, "bookmaker_api_failure": 0.30,
-                       "widget_regression": 0.30, "traffic_mix_shift": 0.85,
-                       "frontend_regression": 0.30, "upstream_chat_failures": 0.30, "abusive_traffic": 0.85},
-    "sessions=normal": {"markets_not_refreshed": 0.70, "bookmaker_api_failure": 0.70,
-                        "widget_regression": 0.70, "traffic_mix_shift": 0.20,
-                        "frontend_regression": 0.70, "upstream_chat_failures": 0.70, "abusive_traffic": 0.20},
-    "error_mix=exceptions": {"frontend_regression": 0.85, "upstream_chat_failures": 0.15, "abusive_traffic": 0.50},
-    "error_mix=chat": {"frontend_regression": 0.15, "upstream_chat_failures": 0.85, "abusive_traffic": 0.50},
+    "sessions=spike": {
+        "markets_not_refreshed": 0.30,
+        "bookmaker_api_failure": 0.30,
+        "widget_regression": 0.30,
+        "traffic_mix_shift": 0.85,
+        "frontend_regression": 0.30,
+        "upstream_chat_failures": 0.30,
+        "abusive_traffic": 0.85,
+    },
+    "sessions=normal": {
+        "markets_not_refreshed": 0.70,
+        "bookmaker_api_failure": 0.70,
+        "widget_regression": 0.70,
+        "traffic_mix_shift": 0.20,
+        "frontend_regression": 0.70,
+        "upstream_chat_failures": 0.70,
+        "abusive_traffic": 0.20,
+    },
+    "error_mix=exceptions": {
+        "frontend_regression": 0.85,
+        "upstream_chat_failures": 0.15,
+        "abusive_traffic": 0.50,
+    },
+    "error_mix=chat": {
+        "frontend_regression": 0.15,
+        "upstream_chat_failures": 0.85,
+        "abusive_traffic": 0.50,
+    },
 }
 
 
@@ -243,8 +413,11 @@ def hypotheses_for(edge, heal_configured=True, verdict=None):
 
 def edge_history(history, edge):
     """Keep only this edge's prior readings (newest first), tolerating a mixed trail."""
-    return [v for v in (history or []) if isinstance(v, dict)
-            and ((v.get("health") or {}).get("edge") == edge)]
+    return [
+        v
+        for v in (history or [])
+        if isinstance(v, dict) and ((v.get("health") or {}).get("edge") == edge)
+    ]
 
 
 def stuck_rounds(edge, current_broken, history):
@@ -305,7 +478,12 @@ def observe(edge, health, flagged, history, heal_configured=True):
         else:
             s = stuck_rounds(edge, broken, history)
             label = "progress=stuck_2plus" if s >= 2 else "progress=stuck_1"
-            ev.append((label, "%s -> %s after %s heal round(s) with no progress" % (prev_broken, broken, s)))
+            ev.append(
+                (
+                    label,
+                    "%s -> %s after %s heal round(s) with no progress" % (prev_broken, broken, s),
+                )
+            )
 
     # generic: same flagged items as last scan?
     cur_ids = _flagged_ids(flagged)
@@ -313,49 +491,97 @@ def observe(edge, health, flagged, history, heal_configured=True):
     if cur_ids and prev_ids:
         new = cur_ids - prev_ids
         if len(new) / len(cur_ids) >= 0.5:
-            ev.append(("new_groups=new_breakage",
-                       "%s/%s flagged items are new since the last scan" % (len(new), len(cur_ids))))
+            ev.append(
+                (
+                    "new_groups=new_breakage",
+                    "%s/%s flagged items are new since the last scan" % (len(new), len(cur_ids)),
+                )
+            )
         elif prev_attempted:
             # "same items as last scan" only discriminates AFTER a heal round: healed items
             # leave the set, so what remains is the backlog. With nothing healed in between,
             # every hypothesis predicts the same set -- no evidence either way.
-            ev.append(("new_groups=same_set",
-                       "%s/%s flagged items were already flagged last scan" % (len(cur_ids) - len(new), len(cur_ids))))
+            ev.append(
+                (
+                    "new_groups=same_set",
+                    "%s/%s flagged items were already flagged last scan"
+                    % (len(cur_ids) - len(new), len(cur_ids)),
+                )
+            )
 
     # generic: did the heal dispatches themselves succeed?
     if heal_configured and prev_attempted:
         items = [i for i in (prev_healed.get("healed") or []) if isinstance(i, dict)]
-        errs = [i for i in items if i.get("error") or str(i.get("status", "")).lower() in ("error", "failed")]
+        errs = [
+            i
+            for i in items
+            if i.get("error") or str(i.get("status", "")).lower() in ("error", "failed")
+        ]
         if items and len(errs) / len(items) >= 0.5:
-            ev.append(("dispatch=errors", "%s/%s heal dispatches errored last round" % (len(errs), len(items))))
+            ev.append(
+                (
+                    "dispatch=errors",
+                    "%s/%s heal dispatches errored last round" % (len(errs), len(items)),
+                )
+            )
         elif items:
             ev.append(("dispatch=clean", "%s heal dispatches accepted last round" % len(items)))
 
     if edge == "analysis<->fixture":
-        e = _ratio_label(health, "unknown_status_ids", "live_ids", "status=mostly_unknown", "status=known_live",
-                         "%s/%s flagged fixtures have no status (may already be finished)",
-                         "%s/%s flagged fixtures are confirmed upcoming")
-        if e: ev.append(e)
-        e = _ratio_label(health, "batch_groups", "live_groups", "batch=signature", "batch=spread",
-                         "%s/%s collapsed groups were written within one pipeline batch",
-                         "%s/%s collapsed groups span separate pipeline runs")
-        if e: ev.append(e)
+        e = _ratio_label(
+            health,
+            "unknown_status_ids",
+            "live_ids",
+            "status=mostly_unknown",
+            "status=known_live",
+            "%s/%s flagged fixtures have no status (may already be finished)",
+            "%s/%s flagged fixtures are confirmed upcoming",
+        )
+        if e:
+            ev.append(e)
+        e = _ratio_label(
+            health,
+            "batch_groups",
+            "live_groups",
+            "batch=signature",
+            "batch=spread",
+            "%s/%s collapsed groups were written within one pipeline batch",
+            "%s/%s collapsed groups span separate pipeline runs",
+        )
+        if e:
+            ev.append(e)
 
     if edge == "odd<->market<->fixture":
-        e = _ratio_label(health, "flagged_id_only", "flagged_total", "mismatch=id_only", "mismatch=content",
-                         "%s/%s flagged markets differ from their declared fixture by id only (same teams)",
-                         "%s/%s flagged markets mix options or teams from more than one fixture")
-        if e: ev.append(e)
-        e = _ratio_label(health, "flagged_outright_like", "flagged_total", "market_types=outright_like",
-                         "market_types=match_like",
-                         "%s/%s flagged markets are outright/group/special types",
-                         "%s/%s flagged markets are match markets")
-        if e: ev.append(e)
+        e = _ratio_label(
+            health,
+            "flagged_id_only",
+            "flagged_total",
+            "mismatch=id_only",
+            "mismatch=content",
+            "%s/%s flagged markets differ from their declared fixture by id only (same teams)",
+            "%s/%s flagged markets mix options or teams from more than one fixture",
+        )
+        if e:
+            ev.append(e)
+        e = _ratio_label(
+            health,
+            "flagged_outright_like",
+            "flagged_total",
+            "market_types=outright_like",
+            "market_types=match_like",
+            "%s/%s flagged markets are outright/group/special types",
+            "%s/%s flagged markets are match markets",
+        )
+        if e:
+            ev.append(e)
 
     # refresh age: odds edge and the surface (how old is the newest market doc?)
     age = health.get("hours_since_refresh")
-    if isinstance(age, (int, float)) and edge in ("odd<->market<->fixture", "surface<->users") \
-            and (edge != "surface<->users" or health.get("verdict") == "degraded:odds"):
+    if (
+        isinstance(age, (int, float))
+        and edge in ("odd<->market<->fixture", "surface<->users")
+        and (edge != "surface<->users" or health.get("verdict") == "degraded:odds")
+    ):
         if age >= REFRESH_STALE_HOURS:
             ev.append(("refresh_age=stale", "newest market doc is %sh old" % round(age, 1)))
         else:
@@ -363,16 +589,30 @@ def observe(edge, health, flagged, history, heal_configured=True):
 
     if edge == "surface<->users":
         sessions, prev_sessions = health.get("sessions"), prev_h.get("sessions")
-        if isinstance(sessions, (int, float)) and isinstance(prev_sessions, (int, float)) and prev_sessions > 0:
+        if (
+            isinstance(sessions, (int, float))
+            and isinstance(prev_sessions, (int, float))
+            and prev_sessions > 0
+        ):
             if sessions >= 2 * prev_sessions:
-                ev.append(("sessions=spike", "%s sessions vs %s last scan" % (sessions, prev_sessions)))
+                ev.append(
+                    ("sessions=spike", "%s sessions vs %s last scan" % (sessions, prev_sessions))
+                )
             else:
-                ev.append(("sessions=normal", "%s sessions vs %s last scan" % (sessions, prev_sessions)))
+                ev.append(
+                    ("sessions=normal", "%s sessions vs %s last scan" % (sessions, prev_sessions))
+                )
         if health.get("verdict") == "degraded:errors":
             exc, chat = health.get("exceptions"), health.get("chat_err")
-            if isinstance(exc, (int, float)) and isinstance(chat, (int, float)) and (exc + chat) > 0:
+            if (
+                isinstance(exc, (int, float))
+                and isinstance(chat, (int, float))
+                and (exc + chat) > 0
+            ):
                 if exc >= chat:
-                    ev.append(("error_mix=exceptions", "%s exceptions vs %s chat errors" % (exc, chat)))
+                    ev.append(
+                        ("error_mix=exceptions", "%s exceptions vs %s chat errors" % (exc, chat))
+                    )
                 else:
                     ev.append(("error_mix=chat", "%s chat errors vs %s exceptions" % (chat, exc)))
     return ev
@@ -392,9 +632,17 @@ def update(edge, evidence, heal_configured=True, verdict=None):
     z = sum(weights.values()) or 1.0
     out = []
     for h in hs:
-        out.append({"cause": h["cause"], "p": round(weights[h["cause"]] / z, 3), "prior": h["prior"],
-                    "label": h["label"], "remedy": h["remedy"], "next_check": h["next_check"],
-                    "automatable": bool(h.get("automatable"))})
+        out.append(
+            {
+                "cause": h["cause"],
+                "p": round(weights[h["cause"]] / z, 3),
+                "prior": h["prior"],
+                "label": h["label"],
+                "remedy": h["remedy"],
+                "next_check": h["next_check"],
+                "automatable": bool(h.get("automatable")),
+            }
+        )
     out.sort(key=lambda x: -x["p"])
     return out
 
@@ -426,17 +674,31 @@ def decide(edge, posterior, stuck, max_attempts, heal_configured=True):
     elif top["p"] >= UNDECIDED_BELOW and not meta.get("automatable"):
         action = "skip_heal" if heal_configured else "none"
         escalate = True
-        reason = "%s (%s%%) has no automatable remedy: %s" % (top["cause"], pct, meta.get("remedy", "?"))
+        reason = "%s (%s%%) has no automatable remedy: %s" % (
+            top["cause"],
+            pct,
+            meta.get("remedy", "?"),
+        )
     elif meta.get("root_cause_human") and stuck >= 2:
         escalate = True
-        reason = ("%s (%s%%): healing treats the symptom only, the root cause needs a human "
-                  "(%s round(s) without progress)" % (top["cause"], pct, stuck))
+        reason = (
+            "%s (%s%%): healing treats the symptom only, the root cause needs a human "
+            "(%s round(s) without progress)" % (top["cause"], pct, stuck)
+        )
     if not escalate and heal_configured and stuck >= max_attempts:
         escalate = True
         reason = "no progress after %s heal rounds (budget)" % stuck
-    if not escalate and not heal_configured and top["p"] >= UNDECIDED_BELOW and not meta.get("not_a_defect"):
+    if (
+        not escalate
+        and not heal_configured
+        and top["p"] >= UNDECIDED_BELOW
+        and not meta.get("not_a_defect")
+    ):
         escalate = True
-        reason = "no auto-heal is wired for this edge here; most likely %s (%s%%)" % (top["cause"], pct)
+        reason = "no auto-heal is wired for this edge here; most likely %s (%s%%)" % (
+            top["cause"],
+            pct,
+        )
     return action, escalate, reason, confidence
 
 
@@ -448,9 +710,18 @@ def explain_line(belief):
     top = hs[0]
     pct = int(round(top["p"] * 100))
     labels = [e.split(" (", 1)[0] for e in belief.get("evidence") or []]
-    because = ("because " + ", ".join(labels)) if labels else "on priors alone (first reading of this incident)"
+    because = (
+        ("because " + ", ".join(labels))
+        if labels
+        else "on priors alone (first reading of this incident)"
+    )
     line = "Most likely %s (%s%%, %s confidence) %s. Next: %s" % (
-        top["cause"], pct, belief.get("confidence", "?"), because, top["next_check"])
+        top["cause"],
+        pct,
+        belief.get("confidence", "?"),
+        because,
+        top["next_check"],
+    )
     if len(hs) > 1:
         line += " Runner-up: %s (%s%%)." % (hs[1]["cause"], int(round(hs[1]["p"] * 100)))
     return line
@@ -459,8 +730,14 @@ def explain_line(belief):
 def investigate(edge, health, flagged, history, heal_configured=True, max_attempts=3):
     """The belief state for one scan of one edge. `history` = prior health-doc values,
     newest first (the current scan must NOT be in it). Never raises."""
-    base = {"version": BELIEF_VERSION, "edge": edge, "incident": False, "action": "none",
-            "escalate": False, "escalate_reason": None}
+    base = {
+        "version": BELIEF_VERSION,
+        "edge": edge,
+        "incident": False,
+        "action": "none",
+        "escalate": False,
+        "escalate_reason": None,
+    }
     health = health or {}
     if not supported(edge):
         base["unsupported_edge"] = True
@@ -477,18 +754,35 @@ def investigate(edge, health, flagged, history, heal_configured=True, max_attemp
     posterior = update(edge, evidence, heal_configured, verdict)
     stuck = stuck_rounds(edge, broken, hist)
     belief = dict(base)
-    belief.update({"incident": True, "broken": broken, "heal_configured": bool(heal_configured),
-                   "stuck_rounds": stuck, "hypotheses": posterior,
-                   "evidence": ["%s (%s)" % (label, note) for label, note in evidence]})
+    belief.update(
+        {
+            "incident": True,
+            "broken": broken,
+            "heal_configured": bool(heal_configured),
+            "stuck_rounds": stuck,
+            "hypotheses": posterior,
+            "evidence": ["%s (%s)" % (label, note) for label, note in evidence],
+        }
+    )
     if verdict:
         belief["verdict"] = verdict
     if not posterior:
         belief.update({"unsupported_edge": True, "explain": explain_line(belief)})
         return belief
-    action, escalate, reason, confidence = decide(edge, posterior, stuck, max_attempts, heal_configured)
-    belief.update({"top": posterior[0]["cause"], "top_p": posterior[0]["p"], "confidence": confidence,
-                   "entropy_bits": entropy_bits(posterior), "action": action, "escalate": escalate,
-                   "escalate_reason": reason})
+    action, escalate, reason, confidence = decide(
+        edge, posterior, stuck, max_attempts, heal_configured
+    )
+    belief.update(
+        {
+            "top": posterior[0]["cause"],
+            "top_p": posterior[0]["p"],
+            "confidence": confidence,
+            "entropy_bits": entropy_bits(posterior),
+            "action": action,
+            "escalate": escalate,
+            "escalate_reason": reason,
+        }
+    )
     belief["explain"] = explain_line(belief)
     return belief
 
@@ -500,5 +794,9 @@ def replay(values_oldest_first, edge, heal_configured=True, max_attempts=3):
     for i, v in enumerate(values_oldest_first or []):
         history = list(reversed(values_oldest_first[:i]))
         h = (v or {}).get("health") or {}
-        out.append(investigate(edge, h, (v or {}).get("flagged") or [], history, heal_configured, max_attempts))
+        out.append(
+            investigate(
+                edge, h, (v or {}).get("flagged") or [], history, heal_configured, max_attempts
+            )
+        )
     return out
