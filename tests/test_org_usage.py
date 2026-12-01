@@ -159,7 +159,7 @@ def test_usage_reads_ledger_totals_and_breakdown_for_org():
     agents = payload["by_agent"]
     assert agents["sportingbot-assistant"]["total"] == 1100 + 2050 + 3060
     assert agents["coverage-enrich"]["total"] == 520 + 710
-    assert list(agents.keys())[0] == "sportingbot-assistant"
+    assert next(iter(agents.keys())) == "sportingbot-assistant"
     assert "SBOT" in payload["by_project"]
     assert payload["breakdown_available"] is True
     # legacy scan flags retained but inert
@@ -251,6 +251,7 @@ def test_usage_console_reports_headline_and_source():
 def test_month_flag_sets_full_calendar_window():
     # Invoicing: --month YYYY-MM must cover the whole calendar month, inclusive.
     from datetime import datetime as _dt
+    from datetime import timezone
 
     with (
         patch("machina_cli.commands.org.get_config", return_value=None),
@@ -263,7 +264,7 @@ def test_month_flag_sets_full_calendar_window():
     window = json.loads(result.output)["window"]
     assert window["from"] == "2026-02-01"
     assert window["to"] == "2026-02-28"  # non-leap year: last day is the 28th
-    assert window["label"] == _dt(2026, 2, 1).strftime("%B %Y")
+    assert window["label"] == _dt(2026, 2, 1, tzinfo=timezone.utc).strftime("%B %Y")
 
 
 def test_month_flag_handles_leap_year():

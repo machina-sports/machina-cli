@@ -474,14 +474,14 @@ def observe(edge, health, flagged, history, heal_configured=True):
     # generic: progress after a heal round
     if prev_attempted and prev_broken > 0:
         if broken < prev_broken:
-            ev.append(("progress=improved", "%s -> %s after a heal round" % (prev_broken, broken)))
+            ev.append(("progress=improved", f"{prev_broken} -> {broken} after a heal round"))
         else:
             s = stuck_rounds(edge, broken, history)
             label = "progress=stuck_2plus" if s >= 2 else "progress=stuck_1"
             ev.append(
                 (
                     label,
-                    "%s -> %s after %s heal round(s) with no progress" % (prev_broken, broken, s),
+                    f"{prev_broken} -> {broken} after {s} heal round(s) with no progress",
                 )
             )
 
@@ -494,7 +494,7 @@ def observe(edge, health, flagged, history, heal_configured=True):
             ev.append(
                 (
                     "new_groups=new_breakage",
-                    "%s/%s flagged items are new since the last scan" % (len(new), len(cur_ids)),
+                    f"{len(new)}/{len(cur_ids)} flagged items are new since the last scan",
                 )
             )
         elif prev_attempted:
@@ -504,8 +504,7 @@ def observe(edge, health, flagged, history, heal_configured=True):
             ev.append(
                 (
                     "new_groups=same_set",
-                    "%s/%s flagged items were already flagged last scan"
-                    % (len(cur_ids) - len(new), len(cur_ids)),
+                    f"{len(cur_ids) - len(new)}/{len(cur_ids)} flagged items were already flagged last scan",
                 )
             )
 
@@ -521,11 +520,11 @@ def observe(edge, health, flagged, history, heal_configured=True):
             ev.append(
                 (
                     "dispatch=errors",
-                    "%s/%s heal dispatches errored last round" % (len(errs), len(items)),
+                    f"{len(errs)}/{len(items)} heal dispatches errored last round",
                 )
             )
         elif items:
-            ev.append(("dispatch=clean", "%s heal dispatches accepted last round" % len(items)))
+            ev.append(("dispatch=clean", f"{len(items)} heal dispatches accepted last round"))
 
     if edge == "analysis<->fixture":
         e = _ratio_label(
@@ -583,9 +582,9 @@ def observe(edge, health, flagged, history, heal_configured=True):
         and (edge != "surface<->users" or health.get("verdict") == "degraded:odds")
     ):
         if age >= REFRESH_STALE_HOURS:
-            ev.append(("refresh_age=stale", "newest market doc is %sh old" % round(age, 1)))
+            ev.append(("refresh_age=stale", f"newest market doc is {round(age, 1)}h old"))
         else:
-            ev.append(("refresh_age=fresh", "newest market doc is %sh old" % round(age, 1)))
+            ev.append(("refresh_age=fresh", f"newest market doc is {round(age, 1)}h old"))
 
     if edge == "surface<->users":
         sessions, prev_sessions = health.get("sessions"), prev_h.get("sessions")
@@ -595,13 +594,9 @@ def observe(edge, health, flagged, history, heal_configured=True):
             and prev_sessions > 0
         ):
             if sessions >= 2 * prev_sessions:
-                ev.append(
-                    ("sessions=spike", "%s sessions vs %s last scan" % (sessions, prev_sessions))
-                )
+                ev.append(("sessions=spike", f"{sessions} sessions vs {prev_sessions} last scan"))
             else:
-                ev.append(
-                    ("sessions=normal", "%s sessions vs %s last scan" % (sessions, prev_sessions))
-                )
+                ev.append(("sessions=normal", f"{sessions} sessions vs {prev_sessions} last scan"))
         if health.get("verdict") == "degraded:errors":
             exc, chat = health.get("exceptions"), health.get("chat_err")
             if (
@@ -610,11 +605,9 @@ def observe(edge, health, flagged, history, heal_configured=True):
                 and (exc + chat) > 0
             ):
                 if exc >= chat:
-                    ev.append(
-                        ("error_mix=exceptions", "%s exceptions vs %s chat errors" % (exc, chat))
-                    )
+                    ev.append(("error_mix=exceptions", f"{exc} exceptions vs {chat} chat errors"))
                 else:
-                    ev.append(("error_mix=chat", "%s chat errors vs %s exceptions" % (chat, exc)))
+                    ev.append(("error_mix=chat", f"{chat} chat errors vs {exc} exceptions"))
     return ev
 
 
@@ -665,7 +658,7 @@ def decide(edge, posterior, stuck, max_attempts, heal_configured=True):
     the legacy no-progress budget is kept as the hard cap (fail-closed)."""
     top = posterior[0]
     meta = _meta(edge, top["cause"])
-    pct = int(round(top["p"] * 100))
+    pct = round(top["p"] * 100)
     confidence = "high" if top["p"] >= 0.7 else "medium" if top["p"] >= UNDECIDED_BELOW else "low"
     action = "heal" if heal_configured else "none"
     escalate, reason = False, None
@@ -674,7 +667,7 @@ def decide(edge, posterior, stuck, max_attempts, heal_configured=True):
     elif top["p"] >= UNDECIDED_BELOW and not meta.get("automatable"):
         action = "skip_heal" if heal_configured else "none"
         escalate = True
-        reason = "%s (%s%%) has no automatable remedy: %s" % (
+        reason = "{} ({}%) has no automatable remedy: {}".format(
             top["cause"],
             pct,
             meta.get("remedy", "?"),
@@ -682,12 +675,12 @@ def decide(edge, posterior, stuck, max_attempts, heal_configured=True):
     elif meta.get("root_cause_human") and stuck >= 2:
         escalate = True
         reason = (
-            "%s (%s%%): healing treats the symptom only, the root cause needs a human "
-            "(%s round(s) without progress)" % (top["cause"], pct, stuck)
+            "{} ({}%): healing treats the symptom only, the root cause needs a human "
+            "({} round(s) without progress)".format(top["cause"], pct, stuck)
         )
     if not escalate and heal_configured and stuck >= max_attempts:
         escalate = True
-        reason = "no progress after %s heal rounds (budget)" % stuck
+        reason = f"no progress after {stuck} heal rounds (budget)"
     if (
         not escalate
         and not heal_configured
@@ -695,7 +688,7 @@ def decide(edge, posterior, stuck, max_attempts, heal_configured=True):
         and not meta.get("not_a_defect")
     ):
         escalate = True
-        reason = "no auto-heal is wired for this edge here; most likely %s (%s%%)" % (
+        reason = "no auto-heal is wired for this edge here; most likely {} ({}%)".format(
             top["cause"],
             pct,
         )
@@ -708,14 +701,14 @@ def explain_line(belief):
     if not hs:
         return "no hypothesis catalog for this edge yet"
     top = hs[0]
-    pct = int(round(top["p"] * 100))
+    pct = round(top["p"] * 100)
     labels = [e.split(" (", 1)[0] for e in belief.get("evidence") or []]
     because = (
         ("because " + ", ".join(labels))
         if labels
         else "on priors alone (first reading of this incident)"
     )
-    line = "Most likely %s (%s%%, %s confidence) %s. Next: %s" % (
+    line = "Most likely {} ({}%, {} confidence) {}. Next: {}".format(
         top["cause"],
         pct,
         belief.get("confidence", "?"),
@@ -723,7 +716,7 @@ def explain_line(belief):
         top["next_check"],
     )
     if len(hs) > 1:
-        line += " Runner-up: %s (%s%%)." % (hs[1]["cause"], int(round(hs[1]["p"] * 100)))
+        line += " Runner-up: {} ({}%).".format(hs[1]["cause"], round(hs[1]["p"] * 100))
     return line
 
 
@@ -761,7 +754,7 @@ def investigate(edge, health, flagged, history, heal_configured=True, max_attemp
             "heal_configured": bool(heal_configured),
             "stuck_rounds": stuck,
             "hypotheses": posterior,
-            "evidence": ["%s (%s)" % (label, note) for label, note in evidence],
+            "evidence": [f"{label} ({note})" for label, note in evidence],
         }
     )
     if verdict:

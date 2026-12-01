@@ -1044,7 +1044,7 @@ def _audit_workflow(name, title, desc, scan_command, with_heal=False):
                     "heal_needed": "$.get('cg_heal', False)",
                     "health": "$.get('cg_health', {})",
                     "flagged": "$.get('cg_flagged', [])",
-                    "heal_agent": "'%s'" % HEAL_AGENT_NAME,
+                    "heal_agent": f"'{HEAL_AGENT_NAME}'",
                     "belief": "$.get('cg_belief', {})",
                     "max_heal_attempts": "$.get('max_heal_attempts', 3)",
                     "max_fixtures_per_run": "$.get('max_fixtures_per_run', 5)",

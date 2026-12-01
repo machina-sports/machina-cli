@@ -697,7 +697,7 @@ def definitions():
 def _run_once():
     print("\nRunning surface-verify once ...")
     r = _req("POST", "workflow/execute/surface-verify", {"window_hours": 6})
-    data = r.get("data", {}) if isinstance(r, dict) else {}
+    r.get("data", {}) if isinstance(r, dict) else {}
     print("  workflow status:", r.get("status"))
     # read back the persisted surface-health doc
     time.sleep(2)
@@ -739,8 +739,9 @@ def _run_once():
         if bl.get("incident"):
             print("  investigator:", bl.get("explain", ""))
             print(
-                "  decision  : action=%s escalate=%s %s"
-                % (bl.get("action"), bl.get("escalate"), bl.get("escalate_reason") or "")
+                "  decision  : action={} escalate={} {}".format(
+                    bl.get("action"), bl.get("escalate"), bl.get("escalate_reason") or ""
+                )
             )
             if v.get("investigation"):
                 print("  narrative :", v.get("investigation"))

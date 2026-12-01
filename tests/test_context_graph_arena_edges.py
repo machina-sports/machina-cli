@@ -40,7 +40,7 @@ def test_edge_summary_renders_arena_repair_artifact():
 
 
 def test_edge_summary_renders_arena_blocked_artifact():
-    badge, color, detail = _edge_summary(
+    badge, color, _detail = _edge_summary(
         "arena:artifact<->machina_template",
         {
             "edge": "arena:artifact<->machina_template",
