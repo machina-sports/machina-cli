@@ -39,7 +39,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Assume the restart role
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: arn:aws:iam::677276098343:role/machina-factory-cli-release-restart
           aws-region: ${{ env.AWS_REGION }}
