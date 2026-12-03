@@ -8,7 +8,6 @@ Flow:
 5. CLI captures the token and stores it
 """
 
-import socket
 import threading
 import time
 import webbrowser
@@ -23,13 +22,6 @@ console = Console(stderr=True)
 
 # Result holder for cross-thread communication
 _auth_result: dict = {}
-
-
-def _find_free_port() -> int:
-    """Find a free port on localhost."""
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
 
 
 class _AuthCallbackHandler(BaseHTTPRequestHandler):
@@ -149,21 +141,24 @@ def browser_login(session_url: str, timeout: int = 120) -> str | None:
     global _auth_result
     _auth_result = {}
 
-    port = _find_free_port()
-    callback_url = f"http://localhost:{port}/callback"
-
-    # Flow: /clerk/sign-in with cli_callback param.
-    # The SESSION middleware detects cli_callback, bridges with backend via
-    # /check-session, extracts the session token, and redirects to localhost.
-    params = urlencode({"cli_callback": callback_url})
-    auth_url = f"{session_url}/clerk/sign-in?{params}"
-
-    # Start local server
-    server = HTTPServer(("127.0.0.1", port), _AuthCallbackHandler)
-    server_thread = threading.Thread(target=server.serve_forever, daemon=True)
-    server_thread.start()
+    # Bind once and let the OS pick the port, so it cannot be lost between
+    # choosing it and listening on it.
+    server = HTTPServer(("127.0.0.1", 0), _AuthCallbackHandler)
+    server_thread = None
 
     try:
+        port = server.server_address[1]
+        callback_url = f"http://localhost:{port}/callback"
+
+        # Flow: /clerk/sign-in with cli_callback param.
+        # The SESSION middleware detects cli_callback, bridges with backend via
+        # /check-session, extracts the session token, and redirects to localhost.
+        params = urlencode({"cli_callback": callback_url})
+        auth_url = f"{session_url}/clerk/sign-in?{params}"
+
+        server_thread = threading.Thread(target=server.serve_forever, daemon=True)
+        server_thread.start()
+
         console.print()
         console.print("  [bold]Opening browser to authenticate...[/bold]")
         console.print("  [dim]If the browser doesn't open, visit:[/dim]")
@@ -213,4 +208,8 @@ def browser_login(session_url: str, timeout: int = 120) -> str | None:
             return None
 
     finally:
-        server.shutdown()
+        # shutdown() blocks until serve_forever() exits, so only call it if the
+        # serving thread actually started; always close the listening socket.
+        if server_thread is not None and server_thread.is_alive():
+            server.shutdown()
+        server.server_close()
