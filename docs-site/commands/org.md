@@ -47,7 +47,7 @@ It reads the organization's **central usage ledger** (`source: "organization_led
 | `--top` | How many agents the console table shows (JSON always includes every agent) | `10` |
 | `--json`, `-j` | Machine-readable output (see [JSON output](#json-output)) | — |
 
-If you pass both, `--month` wins over `--last-month`. Calendar months run in **UTC** and include both ends: 00:00:00 on day 1 through 23:59:59 on the last day. `--last-month` means the month before the current UTC date. A badly formed `--month` (for example `2026-13`) exits `1`.
+If you pass both, `--month` wins over `--last-month`. The CLI sends the first and last dates of the **UTC** calendar month to the ledger. `--last-month` uses the month before the current UTC date. An invalid month such as `2026-13` exits `1`.
 
 Ledger rows that have no agent name, such as non-LLM metered API calls, show up under `(unnamed)` in `by_agent`. Rows with no project show up under `(no project)` in `by_project`. They are never dropped, and never added to a real project.
 
@@ -64,7 +64,7 @@ machina org usage --org "$ORG_ID" --month 2026-06 --json    # 2. explicit org + 
 2. **Pass the organization and the month explicitly.** Don't rely on the selected default org. Pass `--org`, then check that `organization_id` in the output matches it. Use `--month YYYY-MM`, or `--last-month` for "the month that just ended", and check that `window.from` and `window.to` are the UTC month bounds you expected.
 3. **Use exact token totals.** `totals.prompt` (input), `totals.completion` (output) and `totals.total` (`prompt + completion`) are integer token counts from the ledger. Use them as they are; don't round them or recompute them from `by_day`.
 4. **Don't treat exit `0` as proof that everything is there.** Check `breakdown_available`. If it's `false`, the totals are still exact, but no per-project or per-agent figure is known. Empty `by_project` and `by_agent` mean "unknown", not "zero".
-5. **Reconcile the breakdown before splitting usage by project.** Add up `by_project[*].total`. The sum must equal `totals.total`. If it doesn't, don't use the breakdown. If `by_project["(no project)"]` has a nonzero total, that usage can't be assigned to a project from this output. Reject or escalate the per-project split; don't spread that usage across projects or quietly drop it.
+5. **Reconcile the breakdown before splitting usage by project.** Add up `by_project[*].total`. The sum must equal `totals.total`. Matching totals are necessary but not sufficient: projects with the same display name share a bucket. Do not use the split if totals differ, a billable name is ambiguous, or `(no project)` has nonzero usage.
 
 ::: warning Usage is not an invoice
 `org usage` reports **metered token consumption** from the ledger. It doesn't apply prices, plans, credits or adjustments, and it doesn't show whether an invoice has been issued or paid. Use it as input to reconciliation. It's not a statement of what was billed.
@@ -92,5 +92,5 @@ machina org usage --org "$ORG_ID" --month 2026-06 --json    # 2. explicit org + 
 
 - `totals.count` is the number of metered ledger calls in the window.
 - `window.from` and `window.to` are the authoritative bounds. `window.label` is for display only. `window.days` repeats the `--days` value even when you use `--month` or `--last-month`, so ignore it for calendar months.
-- `by_project` keys are project names when the name can be resolved, and the raw project ID when it can't.
+- `by_project` keys are project names when available. Otherwise they can be a raw project ID, an `(unnamed:…)` label, or `(no project)` when there is no project ID.
 - `incomplete`, `projects_errored`, `projects_skipped` and `projects_truncated` are left over from the old per-project scan and are kept so existing parsers don't break. They are always `false` or empty now. Check `breakdown_available`, then reconcile the project totals before using the breakdown.
