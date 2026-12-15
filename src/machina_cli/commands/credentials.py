@@ -78,6 +78,13 @@ def _mask_key(value: str) -> str:
 @app.command("list")
 def list_keys(
     project_id: str | None = typer.Option(None, "--project", "-p", help="Project ID"),
+    org_id: str | None = typer.Option(
+        None,
+        "--org",
+        "-o",
+        help="Organization ID. Needed when you are not a sysadmin: Core only lets you "
+        "search the keys of an organization you belong to",
+    ),
     show_keys: bool = typer.Option(
         False, "--show-keys", "-s", help="Show full API keys (not masked)"
     ),
@@ -106,7 +113,11 @@ def list_keys(
         result = client.post(
             "system/api/search-key",
             {
-                "filters": {"project_id": project_id},
+                "filters": (
+                    {"organization_id": org_id, "project_id": project_id}
+                    if org_id
+                    else {"project_id": project_id}
+                ),
                 "sorters": ["name", 1],
                 "page": page,
                 "page_size": page_size,

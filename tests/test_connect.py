@@ -13,7 +13,7 @@ from machina_cli.mcp_session import SCHEMA, MCPConnectError
 runner = CliRunner()
 
 _API_URL = "https://acme-proj.org.machina.gg"
-_MCP_URL = "https://acme-proj.org.machina.gg/mcp/sse"
+_MCP_URL = "https://acme-proj.org.machina.gg/mcp"
 _TOKEN = "sk-1234567890abcdefghij"  # len > 20 -> masks to prefix...suffix
 
 
@@ -41,7 +41,7 @@ def test_connect_json_reveal_emits_full_bundle():
         "project_id": "proj_1",
         "name": "proj_1",
         "url": _MCP_URL,
-        "transport": "sse",
+        "transport": "streamable-http",
         "auth_header": "X-Api-Token",
         "verified": False,
         "token": _TOKEN,
@@ -227,6 +227,7 @@ def test_connect_mint_sends_correct_generate_payload():
 
     def _post(path, payload=None):
         if path == "system/api/search-key":
+            captured["search"] = payload
             return {"data": []}
         if path == "system/api/generate-key":
             captured["payload"] = payload
@@ -250,6 +251,13 @@ def test_connect_mint_sends_correct_generate_payload():
         "project_id": "proj_1",
         "name": "sportsclaw-proj_1",
         "level": "SERVICE_ACCESS",
+    }
+    # Core only lets a non-sysadmin search keys of an org they belong to, so the lookup
+    # must carry organization_id (regression: "Missing permission" on every --mint).
+    assert captured["search"]["filters"] == {
+        "organization_id": "org_1",
+        "project_id": "proj_1",
+        "name": "sportsclaw-proj_1",
     }
 
 
@@ -369,3 +377,47 @@ def test_connect_sanitizes_unsafe_project_name():
         result = runner.invoke(app, ["connect", "org.proj:1", "--json", "--reveal"])
     assert result.exit_code == 0
     assert json.loads(result.output)["name"] == "org-proj-1"
+
+
+def test_connect_unprobed_url_is_the_streamable_endpoint_not_legacy_sse():
+    # Regression: the unprobed bundle used to hardcode /mcp/sse, which the public
+    # ingress no longer routes (404), so sportsclaw registered a dead URL.
+    p1, p2, p3 = _patches()
+    with p1, p2, p3:
+        result = runner.invoke(app, ["connect", "proj_1", "--json"])
+    assert result.exit_code == 0
+    payload = json.loads(result.output)
+    assert payload["url"] == _MCP_URL
+    assert payload["transport"] == "streamable-http"
+    assert payload["verified"] is False
+
+
+def test_connect_session_token_warning_says_enforced_servers_refuse_calls():
+    p1, p2, p3 = _patches(header="X-Session-Token")
+    with p1, p2, p3:
+        result = runner.invoke(app, ["connect", "proj_1"])
+    assert "refuse its tool calls" in " ".join(result.output.split())
+    assert "--mint" in result.output
+
+
+def test_connect_mint_failure_is_typed_and_points_to_an_admin():
+    # generate-key is admin-only: a Studio user gets "Missing permission" from Core.
+    class _Denied:
+        def post(self, *args, **kwargs):
+            raise SystemExit(1)
+
+    with (
+        patch("machina_cli.commands.connect.get_config", return_value="org_1"),
+        patch(
+            "machina_cli.commands.connect.resolve_auth_token",
+            return_value=("X-Session-Token", "session-jwt"),
+        ),
+        patch("machina_cli.commands.mcp.ProjectClient", _mock_project_client()),
+        patch("machina_cli.commands.connect.MachinaClient", _Denied),
+    ):
+        result = runner.invoke(app, ["connect", "proj_1", "--json", "--mint"])
+    assert result.exit_code == 1
+    payload = json.loads(result.output)
+    assert payload["error_code"] == "mint_failed"
+    assert "org admin" in payload["hint"]
+    assert "--mint" in payload["hint"]

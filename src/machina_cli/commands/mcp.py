@@ -25,12 +25,15 @@ from machina_cli.theme import err, ok, warn
 app = typer.Typer(help="Resolve Machina MCP connection details")
 console = Console()
 
-# Without --probe nothing was negotiated, so the payload reports the legacy SSE
-# endpoint every released deployment serves (verified against machina-core-api +
-# machina-client-api, issue #20 D1) and marks it `verified: false`. With --probe
-# the url/transport are the ones the protocol handshake actually succeeded on.
-_MCP_PATH = mcp_session.SSE_PATH
-_MCP_TRANSPORT = mcp_session.TRANSPORT_SSE
+# Without --probe nothing was negotiated, so the payload reports the streamable
+# HTTP endpoint and marks it `verified: false`. It used to be the legacy SSE path,
+# but the public `/mcp/sse` routes were closed in the 2026-12 incident containment
+# and the authenticated streamable `/mcp` is the only MCP path tenants expose, so
+# an unprobed `/mcp/sse` handed agents (sportsclaw) a URL that answers 404. With
+# --probe the url/transport are the ones the protocol handshake actually succeeded
+# on, which still falls back to SSE for a deployment that has no streamable route.
+_MCP_PATH = mcp_session.STREAMABLE_PATH
+_MCP_TRANSPORT = mcp_session.TRANSPORT_STREAMABLE
 _MCP_AUTH_HEADER = "X-Api-Token"
 
 
@@ -145,7 +148,7 @@ def url(
     same endpoint plus a token, a server name and optionally a minted project
     key -- use `machina connect`, which is built on this.
 
-    Without --probe the legacy SSE endpoint is reported unverified. With --probe
+    Without --probe the streamable HTTP endpoint is reported unverified. With --probe
     the CLI connects (streamable HTTP first, SSE only if the deployment has no
     streamable endpoint) and reports the transport and protocol it negotiated.
     """

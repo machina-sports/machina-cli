@@ -33,9 +33,11 @@ The CLI only ever connects to the project's Client-API base (the project token's
 1. **Streamable HTTP** at `<base>/mcp`.
 2. **Legacy SSE** at `<base>/mcp/sse` — only when (1) answers `404`/`405` (the deployment has no streamable endpoint). Never after a `401`/`403`: an auth denial is reported, not silently downgraded.
 
-Without `--probe` nothing is negotiated: the payload reports the legacy SSE endpoint every released deployment serves, with `"verified": false`. With `--probe`, `url`/`transport` are the ones the handshake actually succeeded on, plus the negotiated `protocol_version`, `server`, `tool_count` and `health_check`. An HTTP 200 or an open stream alone is never reported as ready.
+Without `--probe` nothing is negotiated: the payload reports the streamable HTTP endpoint (`<base>/mcp`) with `"verified": false`. It used to report `<base>/mcp/sse`, but the public SSE routes were closed in the 2026-12 incident containment and `/mcp` is the path tenants expose. With `--probe`, `url`/`transport` are the ones the handshake actually succeeded on, plus the negotiated `protocol_version`, `server`, `tool_count` and `health_check`. An HTTP 200 or an open stream alone is never reported as ready.
 
 Auth header: `X-Api-Token` (or `X-Session-Token`; `X-Project-Token` is **not** required). The probe refuses to connect without a credential.
+
+Servers that enforce inbound auth (`MCP_REQUIRE_AUTH=1`) answer `tools/list` to a session token but refuse every tool call (`access_denied`). Connect an agent with a project API key: `machina connect <project> --mint`. Creating the key is admin-only; once `sportsclaw-<project>` exists, `--mint` reuses it for anyone who can read the project's keys.
 
 ### Errors
 

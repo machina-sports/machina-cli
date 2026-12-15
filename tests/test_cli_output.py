@@ -118,6 +118,20 @@ def test_credentials_list_json_masks_by_default():
     assert all(entry["masked"] is True for entry in payload)
 
 
+def test_credentials_list_org_flag_scopes_the_search():
+    # Core only lets a non-sysadmin search an organization they belong to.
+    client = _mock_client_with_keys([])
+    with (
+        patch("machina_cli.commands.credentials.get_config", return_value="proj_1"),
+        patch("machina_cli.commands.credentials.MachinaClient", client),
+    ):
+        scoped = runner.invoke(app, ["credentials", "list", "--json", "--org", "org_1"])
+        unscoped = runner.invoke(app, ["credentials", "list", "--json"])
+    assert scoped.exit_code == 0 and unscoped.exit_code == 0
+    sent = [call.args[1]["filters"] for call in client.return_value.post.call_args_list]
+    assert sent == [{"organization_id": "org_1", "project_id": "proj_1"}, {"project_id": "proj_1"}]
+
+
 def test_credentials_list_json_show_keys_reveals_full():
     keys = [{"name": "long", "_id": "1", "key": "sk-1234567890abcdefghijklmnop"}]
     with (
