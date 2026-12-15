@@ -73,3 +73,21 @@ the same normalized ESPN read. No model, hosted customer or production
 feed is contacted. A disposable simulator opens the debug card directly.
 Inspect ios.png against the report. The receipt verifies card identity,
 not pixels. Use a fresh --output directory for every attempt.
+
+## Publishing a local GitHub status
+
+From a trusted machina-cli checkout, review the exact PR commit first. Use a clean,
+isolated sibling checkout named after the target repository with its current base
+already included. Run the command with a full commit hash and a GitHub CLI
+keychain login on a machine without production credentials.
+
+```sh
+python3 -m scripts.verify_github ../sports-skills 373 "$REVIEWED_SHA" --env-root ../env
+```
+
+This runs the checkout's scripts/verify-sdlc with your permissions. Only use
+trusted code. The command refuses fork PRs, drafts, dirty trees and stale heads,
+then rechecks the head and base before reporting success. The operator's GitHub
+account posts machina/local-verify-sdlc. Verify the status author and base before
+relying on it. This status covers the local gate only. Release checks, approvals
+and required GitHub Actions checks remain separate.
