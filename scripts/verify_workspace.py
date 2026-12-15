@@ -27,6 +27,16 @@ REPOS = [
 ]
 CONTRACTS = [
     [
+        "sportsclaw/test/fixtures/machina-sports-schema/nba-synthetic-envelope.json",
+        "sportsclaw-machina/test/fixtures/nba-synthetic-envelope.json",
+        "machina-sports-intelligence/testdata/nba-synthetic-envelope.json",
+    ],
+    [
+        "sportsclaw-machina/test/fixtures/nba-feed-game.json",
+        "sportsclaw-ios/SportsClawTests/Fixtures/nba-feed-game.json",
+        "machina-sports-intelligence/testdata/nba-feed-game.json",
+    ],
+    [
         "sports-skills/tests/fixtures/kalshi-turn-v1.json",
         "sportsclaw/test/fixtures/kalshi-turn-v1.json",
         "sportsclaw-machina/test/fixtures/kalshi-turn-v1.json",

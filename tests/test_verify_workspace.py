@@ -74,10 +74,10 @@ def test_ios_and_bridge_detect_drift_without_python_checkout(tmp_path, monkeypat
     for repo in repos:
         for paths in workspace.CONTRACTS:
             for path in paths:
-                if path.startswith(repo + "/") and path.endswith("follow-list-v1.json"):
+                if path.startswith(repo + "/"):
                     fixture = tmp_path / path
                     fixture.parent.mkdir(parents=True, exist_ok=True)
-                    fixture.write_text(repo)
+                    fixture.write_text(repo if path.endswith("follow-list-v1.json") else "same")
     report = tmp_path / "receipts.jsonl"
     monkeypatch.setattr(workspace, "verify", lambda *_: {"passed": True})
     monkeypatch.setattr(
@@ -97,5 +97,6 @@ def test_ios_and_bridge_detect_drift_without_python_checkout(tmp_path, monkeypat
     )
     assert workspace.main() == 1
     checks = json.loads(report.read_text())["checks"]
-    assert len(checks) == 1
-    assert len(checks[0]["files"]) == 2
+    assert len(checks) == 2
+    assert all(len(check["files"]) == 2 for check in checks)
+    assert sorted(check["passed"] for check in checks) == [False, True]
