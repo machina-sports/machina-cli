@@ -11,6 +11,7 @@ from machina_cli.config import (
     get_config,
     resolve_auth_token,
     store_credential,
+    store_session_token,
 )
 from machina_cli.theme import err, fix, interactive, ok, require_terminal, warn
 
@@ -135,7 +136,7 @@ def do_login(
             err("Login failed: no token received.")
             raise typer.Exit(1)
 
-        store_credential("session_token", token)
+        store_session_token(token)
         ok("Login successful.")
         return
 
@@ -152,7 +153,7 @@ def do_login(
 
     token = browser_login(session_url)
     if token:
-        store_credential("session_token", token)
+        store_session_token(token)
         ok("Login successful.")
 
         # Try to show who logged in
