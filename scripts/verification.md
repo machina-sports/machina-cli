@@ -50,3 +50,26 @@ invalid renderer prop, and replay order and narration. Factory uses its already
 installed TypeScript dependencies. This checks that mechanical enforcement
 survives a missing reminder. It cannot measure how a model reads instructions
 or justify deleting guidance on its own.
+
+## Local live NBA journey
+
+Run from the trusted sibling workspace with this CLI installed, Node builds
+installed in both SportsClaw repos and a Mac with XcodeGen and an iPhone 17
+simulator runtime. Install Templates requirements-iptc-validator.txt, Sports
+Skills and their dependencies in each .venv or pass --env-root as above.
+The workspace video gate also needs numpy and opencv-python-headless.
+
+```sh
+machina verify journey live-sports --sport nba
+```
+
+The dated directory under evidence contains private prototype data. Keep it
+local. The command selects an in-progress game when available, otherwise
+the first game on today's Eastern slate. An empty day fails explicitly.
+Market discovery is league-wide, independent of the selected matchup.
+Templates regenerates the envelope and verifies production refusal. The
+SportsClaw deterministic answer and the authenticated local bridge use
+the same normalized ESPN read. No model, hosted customer or production
+feed is contacted. A disposable simulator opens the debug card directly.
+Inspect ios.png against the report. The receipt verifies card identity,
+not pixels. Use a fresh --output directory for every attempt.

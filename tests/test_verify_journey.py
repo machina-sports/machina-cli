@@ -1,0 +1,41 @@
+import json
+
+import pytest
+from typer.testing import CliRunner
+
+from machina_cli.commands.verify import check_card
+from machina_cli.main import app
+
+
+def test_provider_comparison_rejects_drift():
+    teams = [
+        {"homeAway": side, "team": {"displayName": name}, "score": score}
+        for side, name, score in [("home", "A", "12"), ("away", "B", "11")]
+    ]
+    header = {"id": "1", "competitions": [{"competitors": teams, "date": "2026-03-01T20:00Z"}]}
+    card = {
+        "event_id": "1",
+        "phase": "final",
+        "start_time": "2026-03-01T20:00:00.000Z",
+        "home": {"name": "A", "score": 12},
+        "away": {"name": "B", "score": 11},
+    }
+    check_card(header, card)
+    for change in [
+        {"event_id": "2"},
+        {"start_time": "2026-03-01T20:01Z"},
+        {"home": {"name": "B", "score": 12}},
+        {"away": {"name": "B", "score": 12}},
+    ]:
+        with pytest.raises(ValueError):
+            check_card(header, card | change)
+
+
+def test_missing_checkout_leaves_failure_receipt(tmp_path):
+    out = tmp_path / "proof"
+    args = ["verify", "journey", "live-sports", "--root", str(tmp_path), "--output", str(out)]
+    runner = CliRunner()
+    assert runner.invoke(app, args).exit_code == 1
+    receipt = json.loads((out / "report.json").read_text())
+    assert not receipt["passed"] and not receipt["steps"][0]["passed"]
+    assert runner.invoke(app, args).exit_code == 2

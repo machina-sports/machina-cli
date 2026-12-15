@@ -31,6 +31,7 @@ from machina_cli.commands import (
     skills,
     sports,
     template,
+    verify,
     workflow,
 )
 from machina_cli.commands.auth import do_login
@@ -191,6 +192,7 @@ app.add_typer(
 
 # Mount the sports-skills CLI dynamically under `machina sports …`.
 sports.register(app)
+app.add_typer(verify.app, name="verify", rich_help_panel=_panel("verify"))
 
 
 @app.command(hidden=True)
