@@ -28,3 +28,19 @@ jobs:
 
       - name: Verify CLI loads
         run: machina version
+
+  behavior:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e ".[dev]"
+      - run: python -m pytest -q tests --junitxml=behavior.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cli-behavior
+          path: behavior.xml
+          if-no-files-found: error
