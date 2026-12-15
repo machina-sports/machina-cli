@@ -86,8 +86,8 @@ machina verify repair --providers --output today
 machina verify repair --incidents today/after.json --check --output replay
 ```
 
-The first command queries NCAA division I men's basketball and FBS, NBA and G League
-CDNs, MLB Stats, NHL scores, OpenF1, the Polymarket sports catalog and live
+The first command queries NCAA division I men's basketball and FBS, the NBA Stats scoreboard
+for league IDs 00 and 20, MLB Stats, NHL scores, OpenF1, the Polymarket sports catalog and live
 events, and Kalshi cricket and soccer milestones. Venue adapters read scores
 and identities only. The soccer adapter joins participant IDs to contract names.
 Prices, odds and contract outcomes never establish scores. The sweep keeps
@@ -113,3 +113,35 @@ sports-skills/provider namespace. The sweep checks freshness against both the
 capture and the current time. ESPN and fixture namespaces are excluded.
 Only use feeds you are authorized to read. Private snapshots and synthetic runs
 should never be represented as independently verified public coverage.
+
+## Polling registered competitions
+
+Run the following command on a timer from a trusted checkout. The local macOS
+installation uses a five-minute interval. The poll locks its state directory,
+so concurrent invocations cannot claim the same event. Use absolute paths for
+scheduled runs. The Python environment must have sports-skills dependencies,
+and the Node projects require their build dependencies and Swift on PATH.
+
+```sh
+PYTHONPATH=machina-cli/src python3 machina-cli/scripts/watch_providers.py \
+  --root "$PWD" --env-root "$ENVS" --state "$STATE" --sources "$STATE/sources.json"
+```
+
+A missing optional sources file is normal. Use the supplemental format above for
+authorized race timing observations with sport xctf, league ncaa-xc and explicit
+athlete positions. NCAA coverage windows alone never establish positions.
+Cricsheet provides archive evidence for Mzansi Super League only. The watcher
+does not substitute SA20 for this historical league.
+
+BBC Sport supplies three golf tours and County Championship cricket. Nevobo
+supplies the eight national volleyball pools. Only explicit live states with
+complete required fields can trigger replay. A scheduled start, completed
+leaderboard or idle competition cannot pass as live evidence.
+
+latest.json shows provider issues, accepted observations and cumulative verified
+leagues. verified.json maps each provider, sport, league and event ID to its
+first successful evidence directory. New IDs trigger a fresh replay even after
+a league has passed. Failed batches do not advance the ledger. The next poll
+retries any still-live events. Polling can miss a short event, a provider outage,
+or a game while the machine is asleep. Evidence is local and retained until
+removed by the operator. Use a new state directory to reverify a new revision.
