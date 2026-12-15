@@ -1,0 +1,6 @@
+eslint-disable
+oxlint-disable
+biome-ignore
+@ts-(ignore|expect-error|nocheck)
+#[[:blank:]]*(noqa|type:[[:blank:]]*ignore)
+#\[allow\(

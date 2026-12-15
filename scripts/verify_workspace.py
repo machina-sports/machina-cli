@@ -55,7 +55,8 @@ CONTRACTS = [
         ]
     ],
 ]
-SUPPRESSIONS = r"eslint-disable|oxlint-disable|@ts-(ignore|expect-error|nocheck)|biome-ignore|#\s*(noqa|type:\s*ignore|\[allow\()"
+# Use POSIX ERE syntax for BSD and GNU git grep. Keep patterns outside source counts.
+SUPPRESSIONS = Path(__file__).with_name("suppression-patterns.txt")
 
 
 def compare(root, paths):
@@ -91,7 +92,8 @@ def verify(path, env_root):
                 "-I",
                 "-E",
                 "-c",
-                SUPPRESSIONS,
+                "-f",
+                str(SUPPRESSIONS),
                 "--",
                 "*.py",
                 "*.ts",

@@ -26,6 +26,7 @@ def test_local_case_receipt(tmp_path, monkeypatch, exit_code):
     gate.parent.mkdir()
     gate.write_text(f"#!/bin/sh\nexit {exit_code}\n")
     gate.chmod(0o755)
+    (gate.parent / "sample.py").write_text("x = 1  #" + " noqa\ny = 2  #" + " type: ignore\n")
     subprocess.run(["git", "add", "scripts"], cwd=repo, check=True)
     subprocess.run(
         [
@@ -65,3 +66,4 @@ def test_local_case_receipt(tmp_path, monkeypatch, exit_code):
     assert result["cost_usd"] is None
     assert result["repos"][0]["exit_code"] == exit_code
     assert result["repos"][0]["dirty"] is False
+    assert result["repos"][0]["suppression_lines"] == 2
