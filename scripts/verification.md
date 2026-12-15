@@ -5,6 +5,11 @@ In any participating repository with its development dependencies installed, run
 need Chromium (set `CHROMIUM_PATH` to its executable), and replay needs FFmpeg
 and ffprobe. Local servers need loopback access.
 
+The iOS checkout needs macOS, Xcode and XcodeGen. It executes the Swift
+follow-list cases and builds the app and tests for a generic simulator.
+Set `IOS_TEST_DESTINATION='platform=iOS Simulator,name=iPhone 17'` to run
+XCTest on an installed simulator instead.
+
 For a workspace of trusted sibling checkouts, run from machina-cli:
 
 ```sh
@@ -15,8 +20,8 @@ This executes each checkout's code with your permissions. Use a clean test
 environment without production credentials. The default root is the parent of
 machina-cli. Virtual environments default to each repo's .venv, or use
 `--env-root DIR` for DIR/repository-name/bin/python3. Use `--only sports-skills
-sportsclaw sportsclaw-machina` for a subset. Only contracts with all participants
-selected run. A missing fixture, divergent bytes or failed command fails the run.
+sportsclaw sportsclaw-machina` for a subset. Contracts compare the selected copies whenever
+at least two participants are included. A missing fixture, divergent bytes or failed command fails the run.
 The suppression count includes comments and test strings. It is an inventory.
 
 ## Replaying a reported failure

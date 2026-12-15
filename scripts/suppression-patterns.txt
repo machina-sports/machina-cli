@@ -4,3 +4,6 @@ biome-ignore
 @ts-(ignore|expect-error|nocheck)
 #[[:blank:]]*(noqa|type:[[:blank:]]*ignore)
 #\[allow\(
+swift(lint|format):disable
+@unchecked Sendable
+nonisolated\(unsafe\)

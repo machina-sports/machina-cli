@@ -67,3 +67,35 @@ def test_local_case_receipt(tmp_path, monkeypatch, exit_code):
     assert result["repos"][0]["exit_code"] == exit_code
     assert result["repos"][0]["dirty"] is False
     assert result["repos"][0]["suppression_lines"] == 2
+
+
+def test_ios_and_bridge_detect_drift_without_python_checkout(tmp_path, monkeypatch):
+    repos = ["sportsclaw-ios", "sportsclaw-machina"]
+    for repo in repos:
+        for paths in workspace.CONTRACTS:
+            for path in paths:
+                if path.startswith(repo + "/") and path.endswith("follow-list-v1.json"):
+                    fixture = tmp_path / path
+                    fixture.parent.mkdir(parents=True, exist_ok=True)
+                    fixture.write_text(repo)
+    report = tmp_path / "receipts.jsonl"
+    monkeypatch.setattr(workspace, "verify", lambda *_: {"passed": True})
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "verify",
+            "--root",
+            str(tmp_path),
+            "--only",
+            *repos,
+            "--report",
+            str(report),
+            "--task",
+            "follows",
+        ],
+    )
+    assert workspace.main() == 1
+    checks = json.loads(report.read_text())["checks"]
+    assert len(checks) == 1
+    assert len(checks[0]["files"]) == 2

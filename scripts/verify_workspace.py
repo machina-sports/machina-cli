@@ -17,6 +17,7 @@ REPOS = [
     "sports-skills",
     "sportsclaw",
     "sportsclaw-machina",
+    "sportsclaw-ios",
     "machina-core-api",
     "machina-templates",
     "machina-client-api",
@@ -41,6 +42,7 @@ CONTRACTS = [
     [
         "machina-client-api/tests/fixtures/follow-list-v1.json",
         "sportsclaw-machina/test/fixtures/follow-list-v1.json",
+        "sportsclaw-ios/scripts/follows/fixtures/follow-list-v1.json",
     ],
     [
         "machina-templates/connectors/sociavault/test-credentials.yml",
@@ -103,6 +105,7 @@ def verify(path, env_root):
                 "*.rs",
                 "*.mjs",
                 "*.cjs",
+                "*.swift",
             ],
             cwd=path,
             text=True,
@@ -145,11 +148,11 @@ def main():
     if any(v is not None and not 0 <= v < float("inf") for v in metrics.values()):
         parser.error("Metrics must be finite and nonnegative")
     repos = args.only or REPOS
-    checks = [
-        compare(args.root, paths)
-        for paths in CONTRACTS
-        if all(p.split("/")[0] in repos for p in paths)
-    ]
+    checks = []
+    for paths in CONTRACTS:
+        selected = [p for p in paths if p.split("/")[0] in repos]
+        if len(selected) >= 2:
+            checks.append(compare(args.root, selected))
     rows = []
     for repo in repos:
         print(f"Checking {repo}", flush=True)
