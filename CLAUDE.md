@@ -7,7 +7,7 @@
 - Shell Scripts: install.sh, install.ps1 (must be kept functional and lightweight)
 
 ## Commands
-- Install for development: `uv pip install -e .`
+- Install for development: `uv pip install -e ".[dev]"`
 - Build package: `hatch build`
 - Run CLI locally: `python -m machina_cli` or `machina` (if installed in dev mode)
 - Format Code: `ruff format .`
