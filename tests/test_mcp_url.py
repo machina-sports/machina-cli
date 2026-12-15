@@ -25,8 +25,8 @@ _PROBED = {
 _UNVERIFIED = {
     "schema": SCHEMA,
     "project_id": "proj_1",
-    "url": "https://acme-proj.org.machina.gg/mcp/sse",
-    "transport": "sse",
+    "url": "https://acme-proj.org.machina.gg/mcp",
+    "transport": "streamable-http",
     "auth_header": "X-Api-Token",
     "verified": False,
 }
@@ -159,7 +159,8 @@ def test_mcp_url_console_happy_path():
     ):
         result = runner.invoke(app, ["mcp", "url", "proj_1"])
     assert result.exit_code == 0
-    assert "https://acme-proj.org.machina.gg/mcp/sse" in result.output
+    assert "https://acme-proj.org.machina.gg/mcp" in result.output
+    assert "/mcp/sse" not in result.output
 
 
 def test_mcp_url_console_probe_failure_exits_nonzero():

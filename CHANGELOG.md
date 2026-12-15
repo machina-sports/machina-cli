@@ -2,6 +2,14 @@
 
 All notable changes to machina-cli are documented here.
 
+## [Unreleased]
+
+### Fixed
+- **`machina connect` and `machina mcp url` no longer hand out a dead `/mcp/sse` URL.** Without `--probe` the bundle reported the legacy SSE path, which the public ingress stopped routing in the 2026-12 incident containment (it answers 404); the only public MCP path is the authenticated streamable `/mcp`. The unprobed payload now reports `<base>/mcp` with `transport: streamable-http` (still `verified: false`). `--probe` is unchanged: it negotiates streamable first and falls back to SSE only on 404/405.
+- **`access_denied` now says what to do.** A session token lists an enforced server's tools but every call is refused; the hint (and the `connect` warning for a session token) now points at a project API key via `machina connect <project> --mint`.
+- **`machina connect --mint` no longer fails with "Missing permission" for regular members.** Since core-api #243 a non-sysadmin may only search the API keys of an organization they belong to, and the key lookup sent only `project_id` + `name`, so the call was refused before `--mint` could reuse an existing `sportsclaw-<project>` key. The lookup now carries `organization_id`. `machina credentials list` gets `--org` for the same reason.
+- **A failed `--mint` is a typed `mint_failed` error with a hint** (creating a project key is admin-only; ask an org admin to run it once, later `--mint` runs reuse `sportsclaw-<project>`), instead of a bare "could not mint api key".
+
 ## [0.13.0] - 2026-12-01
 
 The CLI becomes usable by an agent with nobody at the terminal. See "Using the CLI from an agent or a script" in the README.

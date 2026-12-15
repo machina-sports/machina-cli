@@ -43,7 +43,7 @@ def _ensure_project_api_key(project_id: str, org_id: str, json_output: bool) -> 
     """Return a durable project API key (X-Api-Token), reusing the dedicated
     `sportsclaw-<project>` key if it already exists, otherwise minting one.
 
-    Filters server-side by name so the lookup is page-independent, and refuses to
+    Filters server-side by org and name so the lookup is page-independent, and refuses to
     mint a duplicate when the named key already exists but its value is unavailable.
     Reuses the same Core API endpoints as `machina credentials`. May raise SystemExit
     (via MachinaClient) on auth/API failure.
@@ -53,7 +53,14 @@ def _ensure_project_api_key(project_id: str, org_id: str, json_output: bool) -> 
 
     existing = client.post(
         "system/api/search-key",
-        {"filters": {"project_id": project_id, "name": key_name}, "page": 1, "page_size": 10},
+        {
+            # Core scopes key search by organization for anyone who is not a sysadmin
+            # (core-api #243): without organization_id a regular member gets "Missing
+            # permission" here and --mint can't even reuse an existing key.
+            "filters": {"organization_id": org_id, "project_id": project_id, "name": key_name},
+            "page": 1,
+            "page_size": 10,
+        },
     ).get("data", [])
     if existing:
         value = existing[0].get("key")
@@ -114,7 +121,9 @@ def run(
         try:
             minted = _ensure_project_api_key(project_id, org_id, json_output)
         except SystemExit:
-            _fail("could not mint api key", json_output)
+            # MachinaClient already printed the API's reason (usually "Missing
+            # permission": generate-key is admin-only) on stderr.
+            _fail("could not mint api key", json_output, "mint_failed")
         if not minted:
             _fail("api key minting returned no key", json_output)
         header_name, token = "X-Api-Token", minted
@@ -157,7 +166,10 @@ def run(
     # may not validate there. Nudge toward a durable project API key.
     if header_name != "X-Api-Token":
         console.print()
-        warn("This is a session token.", detail="it expires")
+        warn(
+            "This is a session token.",
+            detail="it expires, and MCP servers that enforce auth refuse its tool calls",
+        )
         fix("for a durable connection re-run with", "--mint")
 
     console.print("\n[dim]Register with sportsclaw:[/dim]")

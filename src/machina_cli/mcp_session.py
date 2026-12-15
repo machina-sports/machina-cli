@@ -41,7 +41,16 @@ HINTS = {
     "wrong_project": (
         "Check the project id (`machina project list`) and that your login can access it."
     ),
-    "access_denied": "The credential is valid but has no access to this project's MCP server.",
+    "access_denied": (
+        "The credential is valid but was refused by this project's MCP server. Servers that "
+        "enforce inbound auth let a session token list tools but refuse every call: connect "
+        "with a project API key instead (`machina connect <project> --mint`)."
+    ),
+    "mint_failed": (
+        "Creating a project API key needs admin permission. Ask an org admin to run "
+        "`machina connect <project> --mint` once: it creates `sportsclaw-<project>` and "
+        "later --mint runs reuse it."
+    ),
     "endpoint_unavailable": (
         "The project's MCP server did not answer. Check the project is deployed and "
         "running, then retry."
