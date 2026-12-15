@@ -108,6 +108,16 @@ class MachinaClient:
             if not quiet:
                 err(f"Cannot reach Machina API at {self.api_url}. Check your connection.")
             raise SystemExit(1)
+        except httpx.RemoteProtocolError as exc:
+            # e.g. Core answering `HTTP/1.1 0 DATA_REQUIRED` (a string error code used
+            # as the status). The request reached the API and was refused, so say so
+            # instead of dumping a traceback.
+            if not quiet:
+                err(
+                    f"Machina API sent a malformed response, so the request was refused ({path}).",
+                    detail=str(exc)[:120],
+                )
+            raise SystemExit(1)
 
     def get(
         self,

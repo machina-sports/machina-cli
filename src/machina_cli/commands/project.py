@@ -99,7 +99,11 @@ def create(
         raise typer.Exit(agent_mode.EXIT_USAGE)
 
     if not slug:
-        slug_result = client.post("project/generate-slug", {"name": name})
+        # The route needs the org (slugs are unique per organization) and reads
+        # `project_name`; a `name` body is rejected with an unparseable status line.
+        slug_result = client.post(
+            "project/generate-slug", {"organization_id": org_id, "project_name": name}
+        )
         slug = slug_result.get("data", {}).get("slug", name.lower().replace(" ", "-"))
 
     result = client.post(
