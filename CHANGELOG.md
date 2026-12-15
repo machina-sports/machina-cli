@@ -2,7 +2,7 @@
 
 All notable changes to machina-cli are documented here.
 
-## [Unreleased]
+## [0.13.1] - 2026-12-15
 
 ### Fixed
 - **`machina connect` and `machina mcp url` no longer hand out a dead `/mcp/sse` URL.** Without `--probe` the bundle reported the legacy SSE path, which the public ingress stopped routing in the 2026-12 incident containment (it answers 404); the only public MCP path is the authenticated streamable `/mcp`. The unprobed payload now reports `<base>/mcp` with `transport: streamable-http` (still `verified: false`). `--probe` is unchanged: it negotiates streamable first and falls back to SSE only on 404/405.
