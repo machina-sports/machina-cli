@@ -23,10 +23,18 @@ def check_card(header, card):
         card["start_time"].replace("Z", "+00:00")
     ):
         raise ValueError("Start time mismatch")
+    phase = {"pre": "upcoming", "in": "live", "post": "final"}.get(match["status"]["type"]["state"])
+    if phase is None or phase != card["phase"]:
+        raise ValueError("Game phase mismatch")
     for side in ("home", "away"):
         (team,) = (t for t in match["competitors"] if t["homeAway"] == side)
-        score = None if card["phase"] == "upcoming" else int(team["score"])
-        if team["team"]["displayName"] != card[side]["name"] or score != card[side]["score"]:
+        score = None if phase == "upcoming" else int(team["score"])
+        actual = card[side]["score"]
+        if (
+            team["team"]["displayName"] != card[side]["name"]
+            or type(actual) is not type(score)
+            or score != actual
+        ):
             raise ValueError(f"{side} name or score mismatch")
 
 

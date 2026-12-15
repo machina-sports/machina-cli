@@ -12,7 +12,16 @@ def test_provider_comparison_rejects_drift():
         {"homeAway": side, "team": {"displayName": name}, "score": score}
         for side, name, score in [("home", "A", "12"), ("away", "B", "11")]
     ]
-    header = {"id": "1", "competitions": [{"competitors": teams, "date": "2026-03-01T20:00Z"}]}
+    header = {
+        "id": "1",
+        "competitions": [
+            {
+                "competitors": teams,
+                "date": "2026-03-01T20:00Z",
+                "status": {"type": {"state": "post"}},
+            }
+        ],
+    }
     card = {
         "event_id": "1",
         "phase": "final",
@@ -39,3 +48,36 @@ def test_missing_checkout_leaves_failure_receipt(tmp_path):
     receipt = json.loads((out / "report.json").read_text())
     assert not receipt["passed"] and not receipt["steps"][0]["passed"]
     assert runner.invoke(app, args).exit_code == 2
+
+
+@pytest.mark.parametrize("state,expected", [("pre", "upcoming"), ("in", "live"), ("post", "final")])
+@pytest.mark.parametrize("phase", ["upcoming", "live", "final"])
+@pytest.mark.parametrize("reverse", [False, True])
+def test_phase_and_scores_follow_provider_not_card(state, expected, phase, reverse):
+    teams = [
+        {"homeAway": side, "team": {"displayName": name}, "score": score}
+        for side, name, score in [("home", "A", "1"), ("away", "B", "0")]
+    ]
+    when = "2026-03-01T20:00Z"
+    match = {
+        "competitors": teams[::-1] if reverse else teams,
+        "date": when,
+        "status": {"type": {"state": state}},
+    }
+    header = {"id": "1", "competitions": [match]}
+    card = {
+        "event_id": "1",
+        "phase": phase,
+        "start_time": when,
+        "home": {"name": "A", "score": None if phase == "upcoming" else 1},
+        "away": {"name": "B", "score": None if phase == "upcoming" else 0},
+    }
+    if phase != expected:
+        with pytest.raises(ValueError, match="phase"):
+            check_card(header, card)
+    else:
+        check_card(header, card)
+        if phase != "upcoming":
+            card["away"]["score"] = False
+            with pytest.raises(ValueError):
+                check_card(header, card)
