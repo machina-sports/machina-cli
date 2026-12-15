@@ -102,3 +102,19 @@ def test_repair_check_exit(monkeypatch, tmp_path, changes):
         app, ["verify", "repair", "--matrix", "--check", "--output", str(tmp_path / "new")]
     )
     assert result.exit_code == int(bool(changes))
+
+
+@pytest.mark.parametrize("surface", ["bridge", "ios"])
+def test_live_repair_cannot_roll_back(surface):
+    from machina_cli.repair import check_previous
+
+    ref = {"event_id": "game", "observed_at": "2026-12-15T18:00:00Z"}
+    card = {"status": "in_progress", "machina_event": ref}
+    check_previous({surface: card}, card)
+    for old in [
+        {**card, "status": "closed"},
+        {"machina_event": {**ref, "event_id": "other"}},
+        {"machina_event": {**ref, "observed_at": "2026-12-15T13:00:01-05:00"}},
+    ]:
+        with pytest.raises(ValueError):
+            check_previous({surface: old}, card)

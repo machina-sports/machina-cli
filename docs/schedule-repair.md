@@ -45,3 +45,33 @@ must be stable before after.json is written. With --check, changes exit 1.
 Invalid evidence or failed tools exit 2. Replay writes local candidates only.
 It never edits provider records, publishes answers, routes commercial feed cards,
 modifies footage or deploys changes.
+
+## Live observations
+
+Run `machina verify repair --live-matrix --output live-rehearsal` for the same
+competition registry with synthetic in-progress facts. For ESPN team scoreboards,
+capture a current slate from sports-skills, then review the projected answers.
+
+```sh
+umask 077
+PYTHONPATH=src python -m scripts.live_facts cbb > ../games.json
+cd ..
+machina verify repair --incidents games.json --output live-results
+machina verify repair --incidents live-results/after.json --check --output live-followup
+```
+
+For a correction, pair a newer source with the prior observed object for that event.
+The exact input shape is in live-rehearsal/before.json. Use a trusted scoreboard, a
+target with provider namespace, sport, league, event ID and entrant IDs, and
+timezone-aware observed_at and as_of timestamps. The replay accepts captures up to
+120 seconds old at the incident time. It can replay historical incidents. The
+timestamp records observation time, with no guarantee about upstream feed latency.
+
+Supply a live status and status_detail or an ESPN in-progress status with shortDetail.
+Every entrant needs a stable ID and name. Teams require explicit home and away roles.
+Supply score for each entrant, including explicit zeros, cricket runs/wickets,
+tennis score strings or signed golf scores. Racing and athletics use position.
+MMA uses stage only. For other providers normalize into this shape before replay.
+An unsupported reading holds the batch. A live recording requires exactly one
+independently synchronized action stamped with the same observed_at. Answers are
+timestamped snapshots. The tool neither predicts results nor edits production feeds.

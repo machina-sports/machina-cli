@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 from copy import deepcopy
+from datetime import datetime
 
 
 def encode(value):
@@ -22,10 +23,12 @@ def rehearsal(row):
         "actions": [{"action_id": "mark", "elapsed_ms": 3500}],
     }
     source = row["source"]
+    if "live" in doc:
+        recording["actions"][0]["observed_at"] = doc["live"]["observed_at"]
     observed = {
-        "mapping": source["comparison"],
-        "provider": source["scoreboard"]["events"][0],
-        "answer": "Cancelled.",
+        "mapping": source.get("comparison", {}),
+        "provider": {} if "live" in doc else source["scoreboard"]["events"][0],
+        "answer": "Final, 99–99." if "live" in doc else "Cancelled.",
         "bridge": {"league": "wrong"},
         "ios": {"entrants": []},
         "timeline": {
@@ -52,8 +55,19 @@ def verify_projection(doc, answer, card, ios):
         field = f"{teams['away']} at {teams['home']}"
     label = f"{view['competition']['name']} ({view['sport']})"
     schedule = f"{label} — {field}. Scheduled for {doc['start_time']}."
+    live = doc.get("live")
+    if live:
+        prefix = "P" if live["metric"] == "position" else ""
+        facts = [
+            p["name"]
+            if live["metric"] == "stage"
+            else f"{p['name']} {prefix}{live['values'][p['id']]}"
+            for p in entrants
+        ]
+        schedule = f"{label} — {', '.join(facts)}. Live at {live['observed_at']} · {live['stage']}."
     if (
         card != ios
+        or card.get("live") != live
         or card["entrants"] != expected
         or card["league"] != doc["league"]
         or card["sport"] != doc["sport_key"]
@@ -69,7 +83,34 @@ def verify_projection(doc, answer, card, ios):
         raise ValueError("Schedule projection disagrees with verified source")
 
 
-def replay(root, env_root, out, incidents):
+def check_previous(observed, card):
+    """A delayed snapshot must never roll back newer facts or a final."""
+    ref = card["machina_event"]
+    for key in ("bridge", "ios"):
+        old = observed.get(key, {})
+        previous = old.get("machina_event", {})
+        if "live" in old and not previous:
+            raise ValueError("Live card lacks its event reference")
+        if old.get("status") not in (None, "in_progress", "not_started"):
+            raise ValueError("Cannot overwrite a terminal or unknown phase")
+        if previous:
+            if any(
+                previous.get(k) != ref.get(k)
+                for k in ("event_id", "provider_namespace", "provider_id")
+            ):
+                raise ValueError("Cannot overwrite another event")
+            if "live" in old and (
+                old["live"]["observed_at"] != previous["observed_at"]
+                or old["live"]["event_id"] != previous["event_id"]
+            ):
+                raise ValueError("Conflicting previous observation")
+            if datetime.fromisoformat(
+                previous["observed_at"].replace("Z", "+00:00")
+            ) > datetime.fromisoformat(ref["observed_at"].replace("Z", "+00:00")):
+                raise ValueError("Cannot roll back a newer observation")
+
+
+def replay(root, env_root, out, incidents, live_matrix=False):
     out.mkdir(parents=True, mode=0o700)
 
     def write(name, value):
@@ -105,7 +146,12 @@ def replay(root, env_root, out, incidents):
         if not isinstance(cases, list) or not cases:
             raise ValueError("Expected a nonempty list of incidents")
     else:
-        cases = [rehearsal(row) for row in run(skills, *command, "--matrix", payload=[])]
+        cases = [
+            rehearsal(row)
+            for row in run(
+                skills, *command, "--live-matrix" if live_matrix else "--matrix", payload=[]
+            )
+        ]
     for case in cases:
         if (
             not isinstance(case, dict)
@@ -139,16 +185,28 @@ def replay(root, env_root, out, incidents):
             console.log(JSON.stringify(JSON.parse(readFileSync(0,'utf8')).map({fn})));"""
             return run(repo, "node", "--input-type=module", "-e", code, payload=values)
 
+        seen = {}
+        for doc in docs:
+            if "live" in doc:
+                live = doc["live"]
+                key = (
+                    live["event_id"],
+                    datetime.fromisoformat(live["observed_at"].replace("Z", "+00:00")),
+                )
+                if seen.setdefault(key, doc) != doc:
+                    raise ValueError("Conflicting captures of one live event")
         answers = render(engine, "schema/machina-sports", "scheduleAnswer", docs)
-        cards = render(
-            bridge, "app-feed", "schedulePreview", [d["machina_sports_schema"] for d in docs]
-        )
+        cards = render(bridge, "app-feed", "eventPreview", docs)
         decoded = run(ios, binary, payload=cards)
         videos = []
         for c, card in zip(batch, cards, strict=True):
             recording = c.get("recording")
             videos.append(
-                {"event_id": card["machina_event"]["event_id"], "capture": recording}
+                {
+                    "event_id": card["machina_event"]["event_id"],
+                    "capture": recording,
+                    "live": card.get("live"),
+                }
                 if recording is not None
                 else None
             )
@@ -158,6 +216,10 @@ def replay(root, env_root, out, incidents):
             repaired, rows, answers, cards, decoded, times, strict=True
         ):
             verify_projection(row["document"], answer, card, preview)
+            if "live" in card:
+                check_previous(c["observed"], card)
+                if timeline is not None and timeline.get("live") != card["live"]:
+                    raise ValueError("Live timeline mismatch")
             result = {
                 "mapping": row["mapping"],
                 "provider": row["provider"],
@@ -187,6 +249,8 @@ def replay(root, env_root, out, incidents):
         report.append(
             {
                 "sport": card["sport"],
+                "status": card["status"],
+                "observed_at": card["machina_event"]["observed_at"],
                 "league": card["league"],
                 "event": card["machina_event"]["event_id"],
                 "changes": changes,

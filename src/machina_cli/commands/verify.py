@@ -137,6 +137,7 @@ def repair(
     output: Path = typer.Option(..., help="Fresh local evidence directory"),
     incidents: Path | None = typer.Option(None, exists=True, dir_okay=False),
     matrix: bool = False,
+    live_matrix: bool = False,
     root: Path = Path("."),
     env_root: Path | None = None,
     check: bool = False,
@@ -144,17 +145,19 @@ def repair(
     """Replay trusted local captures or rehearse faults for every sports-skills competition."""
     from machina_cli.repair import replay
 
-    if matrix == bool(incidents) or output.exists():
-        raise typer.BadParameter("Choose --matrix or --incidents and a fresh --output")
+    if sum((matrix, live_matrix, bool(incidents))) != 1 or output.exists():
+        raise typer.BadParameter(
+            "Choose --matrix, --live-matrix or --incidents and a fresh --output"
+        )
     root = root.resolve()
     if root.name == "machina-cli":
         root = root.parent
     try:
-        rows = replay(root, env_root, output.resolve(), incidents)
+        rows = replay(root, env_root, output.resolve(), incidents, live_matrix)
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
         typer.echo(f"Repair held. {exc}", err=True)
         raise typer.Exit(2) from exc
     changed = sum(bool(row["changes"]) for row in rows)
-    typer.echo(f"{changed} of {len(rows)} schedules changed. Evidence in {output}")
+    typer.echo(f"{changed} of {len(rows)} events changed. Evidence in {output}")
     if check and changed:
         raise typer.Exit(1)
