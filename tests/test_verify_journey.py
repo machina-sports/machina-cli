@@ -81,3 +81,24 @@ def test_phase_and_scores_follow_provider_not_card(state, expected, phase, rever
             card["away"]["score"] = False
             with pytest.raises(ValueError):
                 check_card(header, card)
+
+
+def test_repair_requires_anchors_and_fresh_output(tmp_path):
+    path = tmp_path / "cases.json"
+    path.write_text(json.dumps([{"source": {}, "observed": {"timeline": {}}}]))
+    args = ["verify", "repair", "--incidents", str(path), "--output", str(tmp_path / "new")]
+    runner = CliRunner()
+    assert runner.invoke(app, [*args, "--matrix"]).exit_code == 2
+    result = runner.invoke(app, args)
+    assert result.exit_code == 2 and "anchors" in result.output
+    assert not (tmp_path / "new" / "after.json").exists()
+    assert runner.invoke(app, args).exit_code == 2
+
+
+@pytest.mark.parametrize("changes", [[], ["answer"]])
+def test_repair_check_exit(monkeypatch, tmp_path, changes):
+    monkeypatch.setattr("machina_cli.repair.replay", lambda *_: [{"changes": changes}])
+    result = CliRunner().invoke(
+        app, ["verify", "repair", "--matrix", "--check", "--output", str(tmp_path / "new")]
+    )
+    assert result.exit_code == int(bool(changes))

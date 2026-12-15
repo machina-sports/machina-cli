@@ -178,7 +178,7 @@ COMMAND_GROUPS: tuple[tuple[str, str, tuple[CommandSpec, ...]], ...] = (
             ),
             CommandSpec("mcp", ("url", "tools"), "Resolve an endpoint; list its tools"),
             CommandSpec("credentials", ("list", "generate", "revoke"), "API keys"),
-            CommandSpec("verify", ("journey",), "Verify a local sports journey"),
+            CommandSpec("verify", ("journey", "repair"), "Verify journeys and replay repairs"),
             CommandSpec("sports", (), "Sports-skills passthrough", usage="<module> <command>"),
         ),
     ),
