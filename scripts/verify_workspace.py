@@ -34,6 +34,7 @@ CONTRACTS = [
     ],
     [
         "machina-templates/tests/sports/nba-feed-game.json",
+        "sports-skills/tests/fixtures/nba-feed-game.json",
         "sportsclaw-machina/test/fixtures/nba-feed-game.json",
         "sportsclaw-ios/SportsClawTests/Fixtures/nba-feed-game.json",
         "machina-sports-intelligence/testdata/nba-feed-game.json",

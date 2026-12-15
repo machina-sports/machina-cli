@@ -1,0 +1,46 @@
+#!/bin/sh
+# Offline only. Run with trusted sibling checkouts and their development dependencies.
+set -eu
+root=$(cd "$(dirname "$0")/../.." && pwd)
+skills="$root/sports-skills"
+templates="$root/machina-templates"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+fixture="$skills/tests/fixtures/nba-feed-game.json"
+cmp "$fixture" "$templates/tests/sports/nba-feed-game.json"
+python3 - "$fixture" >"$work/change" <<'PY'
+import json, sys
+with open(sys.argv[1]) as f:
+    game = json.load(f)
+game["away"]["score"] = 100
+game["machina_event"]["observed_at"] = "2026-03-01T23:06:00Z"
+print(json.dumps(game))
+PY
+(
+  cd "$skills"
+  export PYTHONPATH=src
+  "${SKILLS_PYTHON:-python3}" -m scripts.final_result 2026-03-01T23:05:05Z <"$fixture" >"$work/1"
+  "${SKILLS_PYTHON:-python3}" -m scripts.final_result 2026-03-01T23:06:05Z <"$work/change" >"$work/2"
+)
+cd "$templates"
+desk() {
+  "${TEMPLATES_PYTHON:-python3}" -m tools.editorial --db "$work/review.db" "$@"
+}
+desk --receive "$work/1" --revision 1 >/dev/null
+desk --accept --revision 1 >/dev/null
+desk --export >"$work/first"
+desk --receive "$work/2" --revision 2 >"$work/notice"
+if desk --export > /dev/null 2>&1; then exit 1; fi
+desk --accept --revision 2 >/dev/null
+desk --export >"$work/latest"
+python3 - "$work" <<'PY'
+import json, sys
+from pathlib import Path
+a, notice, b = [json.loads((Path(sys.argv[1])/name).read_text()) for name in ("first","notice","latest")]
+if (notice["state"] != "needs_review" or notice["previous"] != a or notice["current"] != b
+    or not a["headline"].endswith(" 99") or not b["headline"].endswith(" 100")
+    or a["evidence"]["event_id"] != b["evidence"]["event_id"]):
+    raise SystemExit("Correction did not preserve the expected game and revision history")
+print(json.dumps(dict(accepted=a, corrected=b, changes=notice["changed_fields"],
+                      review="simulated", stale_export="blocked", paid="not-run"), indent=2))
+PY

@@ -1,0 +1,77 @@
+{
+  "_fixture": "TEST FIXTURE, not a live or paid result: SnapshotService over the offline compare_market_url shape in core/sports/markets/tests/test_snapshot.py (compared()), clock fixed. Pinned by test_snapshot_launch_contract.py.",
+  "http_status": 200,
+  "document": {
+    "contract": "sports-market-link-snapshot/1",
+    "service": "market-link-snapshot",
+    "request": {"url": "https://polymarket.com/event/nba-nyk-bos-2026-10-21"},
+    "observed_at": "2026-10-12T16:00:00Z",
+    "billable": true,
+    "status": "partial",
+    "event": {
+      "espn_event_id": "401700001",
+      "sport": "nba",
+      "home_team": "Boston Celtics",
+      "away_team": "New York Knicks",
+      "start_time": "2026-10-21T23:30Z"
+    },
+    "source_market": {
+      "venue": "polymarket",
+      "url": "https://polymarket.com/event/nba-nyk-bos-2026-10-21",
+      "sport": "nba",
+      "event_id": "9001",
+      "event_slug": "nba-nyk-bos-2026-10-21",
+      "series_ticker": null,
+      "market_id": "123",
+      "market_slug": "nba-nyk-bos-2026-10-21",
+      "market_tickers": null,
+      "title": "Knicks vs. Celtics",
+      "question": "Knicks vs. Celtics",
+      "outcomes": ["Knicks", "Celtics"],
+      "status": "active",
+      "espn_event_id": "401700001",
+      "in_downstream_search": true
+    },
+    "reference_prices": {
+      "home": {
+        "team": "Boston Celtics",
+        "quotes": [
+          {"venue": "espn", "implied_probability": 0.62, "price_basis": "reference", "execution_guaranteed": false,
+           "observed_at": "2026-10-12T16:00:00Z", "provider": "ESPN BET", "source_captured_at": "2026-10-12T15:58:00Z"},
+          {"venue": "polymarket", "implied_probability": 0.6, "price_basis": "reference", "execution_guaranteed": false,
+           "observed_at": "2026-10-12T16:00:00Z"}
+        ],
+        "lowest_reference": {"venue": "polymarket", "implied_probability": 0.6, "price_basis": "reference",
+                             "execution_guaranteed": false, "observed_at": "2026-10-12T16:00:00Z"}
+      },
+      "away": {
+        "team": "New York Knicks",
+        "quotes": [
+          {"venue": "espn", "implied_probability": 0.41, "price_basis": "reference", "execution_guaranteed": false,
+           "observed_at": "2026-10-12T16:00:00Z", "provider": "ESPN BET", "source_captured_at": "2026-10-12T15:58:00Z"},
+          {"venue": "polymarket", "implied_probability": 0.42, "price_basis": "reference", "execution_guaranteed": false,
+           "observed_at": "2026-10-12T16:00:00Z"}
+        ],
+        "lowest_reference": {"venue": "espn", "implied_probability": 0.41, "price_basis": "reference",
+                             "execution_guaranteed": false, "observed_at": "2026-10-12T16:00:00Z",
+                             "provider": "ESPN BET", "source_captured_at": "2026-10-12T15:58:00Z"}
+      }
+    },
+    "coverage": {
+      "usable_sources": ["espn", "polymarket"],
+      "attempted_sources": ["espn", "kalshi", "polymarket", "prophetx", "novig"],
+      "missing": [
+        {"venue": "kalshi", "reason": "empty"},
+        {"venue": "prophetx", "reason": "error", "kind": "server_error"},
+        {"venue": "novig", "reason": "unmatched"}
+      ],
+      "complete": false
+    },
+    "price_basis": "reference",
+    "execution_guaranteed": false,
+    "limitations": ["full_game_moneyline_only", "reference_prices_not_executable", "no_settlement_equivalence",
+                    "venue_coverage_not_guaranteed"],
+    "warnings": ["partial_coverage"],
+    "error": null
+  }
+}
