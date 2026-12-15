@@ -145,3 +145,22 @@ a league has passed. Failed batches do not advance the ledger. The next poll
 retries any still-live events. Polling can miss a short event, a provider outage,
 or a game while the machine is asleep. Evidence is local and retained until
 removed by the operator. Use a new state directory to reverify a new revision.
+
+### Automatic recovery
+
+The watcher uses deterministic checks and makes no model calls. A stale
+Polymarket listing can trigger up to four detail requests per poll across
+all competitions. The response must be newer, fresh, live and match the
+listing identity, start time and ordered entrants. A future timestamp never
+triggers a refresh. Tennis games by set retain the original score string
+when a completed standard tiebreak is parsed.
+
+Inspect latest.json for provider issues, actions and recovery attempts.
+A recovered input still needs to pass replay before it enters verified.json.
+On a projection failure the watcher splits the batch, with a maximum of
+seven total replay attempts per poll. Build failures and timeouts stop that
+poll's retries. Each failed attempt retains the batch, diagnosis and available
+logs under the poll's failed-* directory. Protect these local files like
+the input feeds. Successful subsets have independent evidence directories.
+Unverified events remain eligible while live. Unknown failures stay visible
+for review. The job cannot edit code, weaken checks or publish changes.
