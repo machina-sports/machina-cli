@@ -118,3 +118,24 @@ def test_live_repair_cannot_roll_back(surface):
     ]:
         with pytest.raises(ValueError):
             check_previous({surface: old}, card)
+
+
+def test_provider_sweep_is_exclusive_and_records_empty_results(tmp_path, monkeypatch):
+    runner = CliRunner()
+    out = tmp_path / "sweep"
+    args = ["verify", "repair", "--providers", "--output", str(out)]
+    for option in ("--matrix", "--live-matrix", "--check"):
+        assert runner.invoke(app, [*args, option]).exit_code == 2
+    import subprocess
+
+    def no_games(cmd, **kwargs):
+        assert cmd[-2:] == ("scripts.provider_sweep", "--sources")
+        return subprocess.CompletedProcess(
+            cmd, 0, stdout=json.dumps({"cases": [], "issues": [{"feed": "nba"}]})
+        )
+
+    monkeypatch.setattr("machina_cli.repair.subprocess.run", no_games)
+    result = runner.invoke(app, args)
+    assert result.exit_code == 2 and "No live observations" in result.output
+    assert json.loads((out / "providers.json").read_text())["issues"] == [{"feed": "nba"}]
+    assert not (out / "after.json").exists()

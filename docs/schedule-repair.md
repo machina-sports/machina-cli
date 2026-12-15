@@ -75,3 +75,41 @@ MMA uses stage only. For other providers normalize into this shape before replay
 An unsupported reading holds the batch. A live recording requires exactly one
 independently synchronized action stamped with the same observed_at. Answers are
 timestamped snapshots. The tool neither predicts results nor edits production feeds.
+
+## Non-ESPN live verification
+
+Run from the trusted sibling workspace with network access. The command reads
+public scoreboards and builds the local clients. Keep evidence private.
+
+```sh
+machina verify repair --providers --output today
+machina verify repair --incidents today/after.json --check --output replay
+```
+
+The first command queries NCAA division I men's basketball and FBS, NBA and G League
+CDNs, MLB Stats, NHL scores, OpenF1, the Polymarket sports catalog and live
+events, and Kalshi cricket and soccer milestones. Venue adapters read scores
+and identities only. The soccer adapter joins participant IDs to contract names.
+Prices, odds and contract outcomes never establish scores. The sweep keeps
+different sources separate even when they cover the same game.
+
+Read providers.json for source acceptance and failures. Registered entries follow
+the sports-skills competition matrix. Dynamic series appear separately. An
+observed row has accepted at least one capture. A no_verified_observation row
+can mean inactivity, an incomplete response, stale data or an outage. A
+capture_required row has no matching automatic provider in this run. See issues
+for failures. A successful run requires at least one accepted case and a stable
+end-to-end replay. Only report.json confirms that replay succeeded.
+
+Snapshots use provider update timestamps where available and local receipt time
+otherwise. Venue updates can lag gameplay or concern listing metadata. These
+timestamps do not establish the exact time of a play. The second command replays
+the same evidence without requesting new games.
+
+For a competition without public live coverage, pass --providers --sources FILE.
+Use a JSON array of trusted, normalized source objects as described above,
+without the surrounding observed object. The target must use a distinct
+sports-skills/provider namespace. The sweep checks freshness against both the
+capture and the current time. ESPN and fixture namespaces are excluded.
+Only use feeds you are authorized to read. Private snapshots and synthetic runs
+should never be represented as independently verified public coverage.

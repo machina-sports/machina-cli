@@ -138,6 +138,13 @@ def repair(
     incidents: Path | None = typer.Option(None, exists=True, dir_okay=False),
     matrix: bool = False,
     live_matrix: bool = False,
+    sources: Path | None = typer.Option(
+        None,
+        exists=True,
+        dir_okay=False,
+        help="Additional trusted non-ESPN source objects for --providers",
+    ),
+    providers: bool = typer.Option(False, help="Read public live scoreboards beyond ESPN"),
     root: Path = Path("."),
     env_root: Path | None = None,
     check: bool = False,
@@ -145,18 +152,28 @@ def repair(
     """Replay trusted local captures or rehearse faults for every sports-skills competition."""
     from machina_cli.repair import replay
 
-    if sum((matrix, live_matrix, bool(incidents))) != 1 or output.exists():
+    if sources and not providers:
+        raise typer.BadParameter("--sources requires --providers")
+    if providers and check:
+        raise typer.BadParameter("Use --check with --incidents after capture")
+    if sum((matrix, live_matrix, providers, bool(incidents))) != 1 or output.exists():
         raise typer.BadParameter(
-            "Choose --matrix, --live-matrix or --incidents and a fresh --output"
+            "Choose --matrix, --live-matrix, --providers or --incidents and a fresh --output"
         )
     root = root.resolve()
     if root.name == "machina-cli":
         root = root.parent
     try:
-        rows = replay(root, env_root, output.resolve(), incidents, live_matrix)
+        rows = replay(root, env_root, output.resolve(), incidents, live_matrix, providers, sources)
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
         typer.echo(f"Repair held. {exc}", err=True)
         raise typer.Exit(2) from exc
+    if providers:
+        coverage = json.loads((output / "providers.json").read_text())
+        typer.echo(
+            f"{len(rows)} live observations, {len(coverage['issues'])} provider issues. See providers.json."
+        )
+        return
     changed = sum(bool(row["changes"]) for row in rows)
     typer.echo(f"{changed} of {len(rows)} events changed. Evidence in {output}")
     if check and changed:

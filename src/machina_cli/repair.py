@@ -110,7 +110,7 @@ def check_previous(observed, card):
                 raise ValueError("Cannot roll back a newer observation")
 
 
-def replay(root, env_root, out, incidents, live_matrix=False):
+def replay(root, env_root, out, incidents, live_matrix=False, providers=False, sources=None):
     out.mkdir(parents=True, mode=0o700)
 
     def write(name, value):
@@ -141,7 +141,16 @@ def replay(root, env_root, out, incidents, live_matrix=False):
 
     skills = "sports-skills"
     command = ("python", "-m", "scripts.repair_event")
-    if incidents:
+    if providers:
+        extra = json.loads(sources.read_text()) if sources else []
+        if not isinstance(extra, list):
+            raise ValueError("Expected a list of source objects")
+        report = run(skills, "python", "-m", "scripts.provider_sweep", "--sources", payload=extra)
+        cases = report.pop("cases")
+        write("providers.json", report)
+        if not cases:
+            raise ValueError("No live observations accepted. See providers.json")
+    elif incidents:
         cases = json.loads(incidents.read_text())
         if not isinstance(cases, list) or not cases:
             raise ValueError("Expected a nonempty list of incidents")
@@ -242,12 +251,15 @@ def replay(root, env_root, out, incidents, live_matrix=False):
         values = new["observed"]
         card = values["bridge"]
         changes = [k for k in values if encode(values[k]) != encode(old["observed"].get(k))]
-        if not incidents and (
-            len(changes) != 6 or values["timeline"]["video_ms"] != {"mark": 3750}
+        if (
+            not incidents
+            and not providers
+            and (len(changes) != 6 or values["timeline"]["video_ms"] != {"mark": 3750})
         ):
             raise ValueError("Rehearsal missed an injected fault")
         report.append(
             {
+                "provider": card["machina_event"]["provider_namespace"],
                 "sport": card["sport"],
                 "status": card["status"],
                 "observed_at": card["machina_event"]["observed_at"],
@@ -261,7 +273,7 @@ def replay(root, env_root, out, incidents, live_matrix=False):
     write(
         "report.json",
         {
-            "mode": "capture" if incidents else "synthetic",
+            "mode": "providers" if providers else "capture" if incidents else "synthetic",
             "second_pass_changes": 0,
             "cases": report,
         },
