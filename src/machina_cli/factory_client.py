@@ -25,11 +25,13 @@ from collections.abc import Iterator
 import httpx
 from rich.console import Console
 
+from machina_cli import agent_mode
 from machina_cli.config import (
     _is_jwt_expired,
     get_config,
     get_credential,
 )
+from machina_cli.theme import err, fix
 
 console = Console(stderr=True)
 
@@ -90,11 +92,9 @@ class FactoryClient:
         self.api_key = _resolve_api_key()
 
         if not (self.session_token or self.api_key):
-            console.print(
-                "[red]Factory requires a studio session.[/red] "
-                "Run [bold]machina login[/bold] (browser) to authenticate."
-            )
-            raise SystemExit(1)
+            err("Factory requires a studio session.")
+            fix("authenticate in the browser with", "machina login")
+            raise SystemExit(agent_mode.EXIT_AUTH)
 
         # session mode wins when both are present: it carries the real user
         # identity (uid) so jobs are owned by you, not just the project.
@@ -146,30 +146,27 @@ class FactoryClient:
 
         if response.status_code == 401:
             if self.mode == "session":
-                console.print(
-                    "[red]Studio session expired or invalid.[/red] Run [bold]machina login[/bold] to refresh."
-                )
+                console.print("Studio session expired or invalid.")
             else:
                 console.print(
-                    "[red]API key rejected by Factory.[/red] The customers app may not accept api-key auth yet, or the key is invalid."
+                    "API key rejected by Factory.",
+                    detail="the customers app may not accept api-key auth yet, or the key is invalid",
                 )
             raise SystemExit(1)
         if response.status_code == 402:
-            console.print(f"[red]{error_msg or 'Insufficient credits for this build.'}[/red]")
+            err(f"{error_msg or 'Insufficient credits for this build.'}")
             raise SystemExit(1)
         if response.status_code == 403:
-            console.print(f"[red]{error_msg or 'Permission denied.'}[/red]")
+            err(f"{error_msg or 'Permission denied.'}")
             raise SystemExit(1)
         if response.status_code == 404:
-            console.print(f"[red]{error_msg or 'Not found.'}[/red]")
+            err(f"{error_msg or 'Not found.'}")
             raise SystemExit(1)
         if response.status_code == 503:
-            console.print(f"[red]{error_msg or 'Factory API not configured / unavailable.'}[/red]")
+            err(f"{error_msg or 'Factory API not configured / unavailable.'}")
             raise SystemExit(1)
         if response.status_code >= 400:
-            console.print(
-                f"[red]{error_msg or f'Factory error (HTTP {response.status_code}).'}[/red]"
-            )
+            err(f"{error_msg or f'Factory error (HTTP {response.status_code}).'}")
             raise SystemExit(1)
 
         return data if isinstance(data, dict) else {"data": data}
@@ -185,7 +182,7 @@ class FactoryClient:
                 )
                 return self._handle_response(resp)
         except httpx.ConnectError:
-            console.print(f"[red]Cannot reach Factory at {self.base_url}[/red]")
+            err(f"Cannot reach Factory at {self.base_url}")
             raise SystemExit(1)
 
     def post(self, path: str, json_data: dict | None = None) -> dict:
@@ -197,7 +194,7 @@ class FactoryClient:
                 )
                 return self._handle_response(resp)
         except httpx.ConnectError:
-            console.print(f"[red]Cannot reach Factory at {self.base_url}[/red]")
+            err(f"Cannot reach Factory at {self.base_url}")
             raise SystemExit(1)
 
     def stream(self, path: str, params: dict | None = None) -> Iterator[dict]:
@@ -229,5 +226,5 @@ class FactoryClient:
                         except Exception:
                             yield {"raw": payload}
         except httpx.ConnectError:
-            console.print(f"[red]Cannot reach Factory at {self.base_url}[/red]")
+            err(f"Cannot reach Factory at {self.base_url}")
             raise SystemExit(1)

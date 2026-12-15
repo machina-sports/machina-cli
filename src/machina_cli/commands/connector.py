@@ -3,6 +3,7 @@
 import typer
 from rich.panel import Panel
 
+from machina_cli import agent_mode
 from machina_cli.project_client import ProjectClient
 from machina_cli.ui import (
     cell,
@@ -81,9 +82,7 @@ def get_connector(
     data = result.get("data", result)
 
     if json_output:
-        import json
-
-        console.print_json(json.dumps(data, default=str))
+        agent_mode.write_json(data)
         return
 
     item = data if isinstance(data, dict) else {}

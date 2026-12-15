@@ -7,16 +7,25 @@ each project's context_graph_* docs + its self-heal agents (no extra state).
 
 import contextlib
 import io
-import json as json_lib
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 
 import typer
 
+from machina_cli import agent_mode
 from machina_cli.client import MachinaClient
 from machina_cli.config import get_config
 from machina_cli.project_client import ProjectClient
-from machina_cli.ui import cell, console, emit_json, extract_collection, make_table
+from machina_cli.theme import err, warn
+from machina_cli.ui import (
+    MUTED,
+    cell,
+    console,
+    emit_json,
+    extract_collection,
+    make_table,
+    meter,
+)
 
 app = typer.Typer(help="Context Graph — self-healing status")
 
@@ -126,6 +135,43 @@ def _edge_summary(edge: str, h: dict) -> tuple:
     return ("ok", "green", "—")
 
 
+def _project_label(pid: str) -> str:
+    """The configured project name only when `pid` IS the selected project; an explicit
+    `--project` that differs must not be labelled with the default project's name."""
+    if pid == get_config("default_project_id"):
+        return get_config("default_project_name") or pid
+    return pid
+
+
+def _belief_lines(belief: dict) -> list:
+    """Render the investigator's belief (value.belief on the health doc) for one edge.
+
+    (text, style) lines: the most likely cause with its probability and the next check,
+    then the decision when it deviates from plain healing (heal skipped / escalated).
+    Docs written before the investigator existed carry no belief and render nothing.
+    """
+    if not isinstance(belief, dict) or not belief.get("incident"):
+        return []
+    hs = belief.get("hypotheses") or []
+    if not hs:
+        return []
+    top = hs[0]
+    pct = round((top.get("p") or 0) * 100)
+    runner = ""
+    if len(hs) > 1:
+        runner = f" · runner-up {hs[1].get('cause')} {round((hs[1].get('p') or 0) * 100)}%"
+    lines = [
+        (f"cause {top.get('cause')} {pct}% ({belief.get('confidence', '?')}){runner}", "magenta")
+    ]
+    if top.get("next_check"):
+        lines.append((f"next  {top['next_check']}", "dim"))
+    if belief.get("action") == "skip_heal":
+        lines.append(("heal skipped by the investigator", "yellow"))
+    if belief.get("escalate"):
+        lines.append((f"escalated: {belief.get('escalate_reason') or 'needs a human'}", "red"))
+    return lines
+
+
 def _collect(project_id: str) -> dict:
     """Live self-healing status for one project. Raises on unreachable/no-access."""
     client = ProjectClient(project_id)
@@ -135,6 +181,8 @@ def _collect(project_id: str) -> dict:
         e = h.get("edge")
         if e and e not in edges:
             h["_seen"] = str(doc.get("updated") or doc.get("created") or "")
+            # investigator belief (value.belief) rides the same doc; rendered under the edge
+            h["_belief"] = (doc.get("value") or {}).get("belief") or {}
             edges[e] = h
     surf_docs = _docs(client, "context_graph_surface_health", 1)
     surface = (surf_docs[0].get("value") or {}) if surf_docs else None
@@ -163,6 +211,8 @@ def _render_one(name: str, pid: str, st: dict) -> None:
         badge, color, detail = _edge_summary(edge, h)
         badge, color, detail = _apply_staleness(badge, color, detail, h.get("_seen", ""))
         console.print(f"  edge [bold]{edge:24}[/] [{color}]{badge:9}[/] [dim]{detail}[/]")
+        for line, style in _belief_lines(h.get("_belief") or {}):
+            console.print(f"       [{style}]{line}[/]")
     s = st["surface"]
     if s:
         v = s.get("verdict", "?")
@@ -171,6 +221,8 @@ def _render_one(name: str, pid: str, st: dict) -> None:
         sig = f"sessions {h.get('sessions', h.get('users', 0))} · {h.get('exceptions', 0)} exc · err/s {h.get('err_per_session', h.get('err_per_user', 0))}"
         v, color, sig = _apply_staleness(v, color, sig, st.get("surface_seen", ""))
         console.print(f"  surface [bold]odds/errors[/]        [{color}]{v:9}[/] [dim]{sig}[/]")
+        for line, style in _belief_lines(s.get("belief") or {}):
+            console.print(f"       [{style}]{line}[/]")
     for an in SELF_HEAL_AGENTS:
         a = st["agents"].get(an)
         if not a:
@@ -199,15 +251,13 @@ def status(
     if not org:
         pid = project_id or get_config("default_project_id")
         if not pid:
-            console.print(
-                "[red]No project selected. Run `machina project use <id>` or pass --project.[/red]"
-            )
+            err("No project selected. Run `machina project use <id>` or pass --project.")
             raise typer.Exit(1)
         st = _collect(pid)
         if json_output:
-            console.print_json(json_lib.dumps(st, default=str))
+            agent_mode.write_json(st)
             return
-        _render_one(get_config("default_project_name") or pid, pid, st)
+        _render_one(_project_label(pid), pid, st)
         return
 
     # --org: iterate the org's projects
@@ -245,15 +295,31 @@ def status(
         return
 
     if not rows:
-        console.print("[yellow]No projects have self-healing provisioned (or reachable).[/yellow]")
+        warn("No projects have self-healing provisioned (or reachable).")
         return
     table = make_table("Self-healing across the org", expand=True)
     table.add_column("Project", ratio=3, overflow="ellipsis")
     table.add_column("Edges", justify="right")
+    table.add_column("Health", no_wrap=True)
     table.add_column("Surface", no_wrap=True)
     table.add_column("Beat", no_wrap=True)
     for pname, pid, st in rows:
-        n_edges = str(len(st["edges"]))
+        # Health is the share of this project's edges that come back clean, with
+        # staleness already folded in by _apply_staleness -- an edge whose evidence
+        # has aged out is never counted as green. The ramp runs the other way from
+        # the usage bars: here an empty bar is the bad one.
+        clean = 0
+        for edge, h in st["edges"].items():
+            _, color, _ = _apply_staleness(*_edge_summary(edge, h), h.get("_seen", ""))
+            clean += color == "green"
+        total_edges = len(st["edges"])
+        if total_edges:
+            health = meter(clean / total_edges, size=12, ramp="health")
+            health.append(f" {clean}/{total_edges}", style=MUTED)
+        else:
+            health = cell(None)
+
+        n_edges = str(total_edges)
         s = st["surface"]
         surf = cell(None)
         if s:
@@ -278,7 +344,7 @@ def status(
             )
         else:
             beat_s = cell("none", style="dim")
-        table.add_row(cell(pname, style="bold"), cell(n_edges), surf, beat_s)
+        table.add_row(cell(pname, style="bold"), cell(n_edges), health, surf, beat_s)
     console.print(table)
     if skipped:
         console.print(f"[dim]{skipped} project(s) skipped (unreachable / no access).[/]")
@@ -301,6 +367,35 @@ def _parse_created(doc: dict):
         return None
 
 
+def _belief_events(events: list, ts, edge: str, belief, prev_top, prev_escalate) -> tuple:
+    """Emit `investigated` (leading cause appeared/changed) and `escalated` (belief flipped
+    to "needs a human") for one reading; returns the state to carry to the next reading."""
+    incident = isinstance(belief, dict) and bool(belief.get("incident"))
+    top = belief.get("top") if incident else None
+    if top and top != prev_top:
+        pct = round((belief.get("top_p") or 0) * 100)
+        ev = belief.get("evidence") or []
+        why = f" — {ev[0].split(' (', 1)[0]}" if ev else " — on priors"
+        events.append(
+            {
+                "ts": ts,
+                "edge": edge,
+                "event": "investigated",
+                "detail": f"most likely {top} ({pct}%){why}",
+            }
+        )
+    if incident and belief.get("escalate") and not prev_escalate:
+        events.append(
+            {
+                "ts": ts,
+                "edge": edge,
+                "event": "escalated",
+                "detail": belief.get("escalate_reason") or "investigator: needs a human",
+            }
+        )
+    return top, (bool(belief.get("escalate")) if incident else False)
+
+
 def _events_from_history(health_docs: list, surface_docs: list) -> list:
     """Reconstruct self-healing events from the persisted graph-health trail.
 
@@ -308,6 +403,11 @@ def _events_from_history(health_docs: list, surface_docs: list) -> list:
     a 0->N broken step is a detection, healed.heal_count>0 is a heal round,
     healed.budget_exceeded is auto-heal pausing, N->0 is a recovery. Works
     retroactively on any pod that has history — no new writes needed.
+
+    Docs that carry the investigator's `belief` add two events: `investigated`
+    when the most likely cause changes (or first appears) inside an incident,
+    and `escalated` when the belief flips to "needs a human" — with its reason.
+    Older docs without a belief produce neither (backward compatible).
     """
     events = []
 
@@ -323,13 +423,14 @@ def _events_from_history(health_docs: list, surface_docs: list) -> list:
         if ts is None:
             continue
         per_edge.setdefault(edge, []).append(
-            (ts, h.get(_DATA_EDGE_COUNT[edge]) or 0, v.get("healed") or {})
+            (ts, h.get(_DATA_EDGE_COUNT[edge]) or 0, v.get("healed") or {}, v.get("belief") or {})
         )
     for edge, rows in per_edge.items():
         rows.sort(key=lambda r: r[0])
         prev_broken = 0
         peak = 0  # incident peak, so a drained recovery reads "peaked at 13", not "was 1"
-        for ts, broken, healed in rows:
+        prev_top, prev_escalate = None, False  # investigator state across the incident
+        for ts, broken, healed, belief in rows:
             if broken > 0:
                 peak = max(peak, broken)
             if broken > 0 and prev_broken == 0:
@@ -356,6 +457,9 @@ def _events_from_history(health_docs: list, surface_docs: list) -> list:
                         "detail": f"no progress after {healed.get('prior_attempts', '?')} rounds — needs a human",
                     }
                 )
+            prev_top, prev_escalate = _belief_events(
+                events, ts, edge, belief, prev_top, prev_escalate
+            )
             if broken == 0 and prev_broken > 0:
                 events.append(
                     {
@@ -366,6 +470,7 @@ def _events_from_history(health_docs: list, surface_docs: list) -> list:
                     }
                 )
                 peak = 0
+                prev_top, prev_escalate = None, False
             prev_broken = broken
 
     # live surface (surface<->users)
@@ -375,10 +480,11 @@ def _events_from_history(health_docs: list, surface_docs: list) -> list:
         ts = _parse_created(doc)
         if ts is None:
             continue
-        srows.append((ts, v.get("verdict") or "?", v.get("healed") or {}))
+        srows.append((ts, v.get("verdict") or "?", v.get("healed") or {}, v.get("belief") or {}))
     srows.sort(key=lambda r: r[0])
     prev_v = None
-    for ts, verdict, healed in srows:
+    prev_top, prev_escalate = None, False  # investigator state across the incident
+    for ts, verdict, healed, belief in srows:
         if verdict in _DEGRADED and verdict != prev_v:
             events.append(
                 {"ts": ts, "edge": "surface<->users", "event": "detected", "detail": verdict}
@@ -402,6 +508,9 @@ def _events_from_history(health_docs: list, surface_docs: list) -> list:
                     "detail": "retry budget exceeded — needs a human",
                 }
             )
+        prev_top, prev_escalate = _belief_events(
+            events, ts, "surface<->users", belief, prev_top, prev_escalate
+        )
         if verdict not in _DEGRADED and prev_v in _DEGRADED:
             events.append(
                 {
@@ -411,6 +520,7 @@ def _events_from_history(health_docs: list, surface_docs: list) -> list:
                     "detail": f"back to {verdict} (was {prev_v})",
                 }
             )
+            prev_top, prev_escalate = None, False
         prev_v = verdict
 
     events.sort(key=lambda e: e["ts"])
@@ -425,7 +535,14 @@ def _collect_timeline(project_id: str) -> list:
     return _events_from_history(health, surface)
 
 
-_EVENT_STYLE = {"detected": "red", "heal": "cyan", "heal-paused": "bold red", "recovered": "green"}
+_EVENT_STYLE = {
+    "detected": "red",
+    "heal": "cyan",
+    "heal-paused": "bold red",
+    "recovered": "green",
+    "investigated": "magenta",
+    "escalated": "bold red",
+}
 
 
 @app.command("timeline")
@@ -462,17 +579,22 @@ def timeline(
     else:
         pid = project_id or get_config("default_project_id")
         if not pid:
-            console.print(
-                "[red]No project selected. Run `machina project use <id>` or pass --project.[/red]"
-            )
+            err("No project selected. Run `machina project use <id>` or pass --project.")
             raise typer.Exit(1)
-        pname = get_config("default_project_name") or pid
+        pname = _project_label(pid)
         for ev in _collect_timeline(pid):
             rows.append((pname, ev))
 
     rows = [(n, e) for n, e in rows if e["ts"] >= cutoff]
     rows.sort(key=lambda r: r[1]["ts"])
-    counts = {"detected": 0, "heal": 0, "heal-paused": 0, "recovered": 0}
+    counts = {
+        "detected": 0,
+        "heal": 0,
+        "heal-paused": 0,
+        "recovered": 0,
+        "investigated": 0,
+        "escalated": 0,
+    }
     for _, e in rows:
         counts[e["event"]] = counts.get(e["event"], 0) + 1
 
@@ -496,7 +618,7 @@ def timeline(
         return
 
     if not rows:
-        console.print(f"[yellow]No self-healing events in the last {days} day(s).[/yellow]")
+        warn(f"No self-healing events in the last {days} day(s).")
         return
     table = make_table(f"Self-healing timeline — last {days} day(s)", expand=True)
     table.add_column("Time (UTC)", no_wrap=True)
@@ -520,5 +642,10 @@ def timeline(
     console.print(
         f"  [dim]{counts['detected']} detected · {counts['heal']} heal round(s) · "
         f"{counts['recovered']} recovered · {counts['heal-paused']} escalated to a human[/]"
+        + (
+            f" [dim]· {counts['escalated']} escalated by the investigator[/]"
+            if counts["escalated"]
+            else ""
+        )
         + (f" [dim]· {skipped} project(s) skipped[/]" if skipped else "")
     )

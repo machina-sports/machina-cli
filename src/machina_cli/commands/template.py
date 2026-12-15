@@ -1,4 +1,16 @@
-"""Template management commands."""
+"""Template commands.
+
+Two things share this name, and only one of them is deprecated.
+
+The *module* is load-bearing: ``machina skills list|install|push`` call
+``list_templates`` / ``install_template`` / ``push_template`` directly, so these
+functions stay.
+
+The *command group* ``machina template`` is the older, rawer path to the same
+three operations -- it skips the constructor-skill bootstrap that ``skills
+install`` does first. It keeps working so existing scripts don't break, but it
+warns and is kept out of the printed catalog. ``machina skills`` is the surface.
+"""
 
 from pathlib import Path
 
@@ -6,10 +18,28 @@ import typer
 from rich.console import Console
 from rich.tree import Tree
 
+from machina_cli import agent_mode
 from machina_cli.project_client import ProjectClient
+from machina_cli.theme import err, fix, warn
 
-app = typer.Typer(help="Template management")
 console = Console()
+
+
+def _deprecation_notice() -> None:
+    """Warn once per `machina template …` invocation, then run the command.
+
+    This is the group's callback rather than a line inside each function, so it
+    fires only for the CLI path. ``skills`` calls the same functions directly as
+    Python and must stay quiet.
+    """
+    warn("`machina template` is deprecated.", detail="same operations, one bootstrap short")
+    fix("use", "machina skills")
+
+
+app = typer.Typer(
+    help="Template management (deprecated — use `machina skills`)",
+    callback=_deprecation_notice,
+)
 
 DEFAULT_REPO = "https://github.com/machina-sports/machina-templates.git/"
 DEFAULT_BRANCH = "main"
@@ -37,15 +67,13 @@ def list_templates(
     data = result.get("data", result)
 
     if json_output:
-        import json
-
-        console.print_json(json.dumps(data, default=str))
+        agent_mode.write_json(data)
         return
 
     directories = data.get("directories", []) if isinstance(data, dict) else data
 
     if not directories:
-        console.print("[yellow]No templates found.[/yellow]")
+        warn("No templates found.")
         return
 
     # Build a tree from the directory paths
@@ -138,7 +166,6 @@ def install_template(
     ),
 ):
     """Install a template: Provisions cloud resources via API and downloads local agent context."""
-    import json
     import os
     import urllib.parse
 
@@ -153,7 +180,7 @@ def install_template(
         gh_token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
     if private and not gh_token:
         console.print(
-            "[red]--private was set but no GitHub token is available.[/red] "
+            "--private was set but no GitHub token is available. "
             "Pass --gh-token, or export GH_TOKEN / GITHUB_TOKEN.",
         )
         raise typer.Exit(1)
@@ -180,12 +207,10 @@ def install_template(
         if isinstance(error_msg, dict):
             error_msg = error_msg.get("message", "Unknown error")
         if json_output:
-            console.print_json(json.dumps({"status": "error", "message": error_msg}))
+            agent_mode.write_json({"status": "error", "message": error_msg})
         else:
-            console.print(f"[red]Cloud provisioning failed:[/red] {error_msg}")
-            console.print(
-                "\n[yellow]Verify `machina login` tokens are valid and the template path exists.[/yellow]"
-            )
+            err("Cloud provisioning failed", detail=f"{error_msg}")
+            warn("Verify `machina login` tokens are valid and the template path exists.")
         raise typer.Exit(1)
 
     if not json_output:
@@ -237,19 +262,17 @@ def install_template(
                     )
     except Exception as e:
         if not json_output:
-            console.print(f"[yellow]Warning:[/yellow] Local download failed: {e!s}")
+            warn("Warning", detail=f"Local download failed: {e!s}")
 
     # Agent-First Handoff Output
     if json_output:
-        console.print_json(
-            json.dumps(
-                {
-                    "status": "success",
-                    "cloud_provisioned": True,
-                    "local_path": f"./{template_name}",
-                    "agent_instruction": f"Cloud infrastructure provisioned. Read ./{template_name}/SKILL.md to continue.",
-                }
-            )
+        agent_mode.write_json(
+            {
+                "status": "success",
+                "cloud_provisioned": True,
+                "local_path": f"./{template_name}",
+                "agent_instruction": f"Cloud infrastructure provisioned. Read ./{template_name}/SKILL.md to continue.",
+            }
         )
     else:
         console.print("\n<machina_install_result>")
@@ -278,7 +301,6 @@ def push_template(
     ),
 ):
     """Push a custom template from local workspace to the Machina Pod."""
-    import json
     import shutil
     import tempfile
 
@@ -287,11 +309,11 @@ def push_template(
 
     if not target_path.exists() or not target_path.is_dir():
         if json_output:
-            console.print_json(
-                json.dumps({"status": "error", "message": f"Directory not found: {target_dir}"})
+            agent_mode.write_json(
+                {"status": "error", "message": f"Directory not found: {target_dir}"}
             )
         else:
-            console.print(f"[red]Directory not found: {target_dir}[/red]")
+            err(f"Directory not found: {target_dir}")
         raise typer.Exit(1)
 
     # PRE-FLIGHT LINTER: Validate _install.yml
@@ -325,14 +347,12 @@ def push_template(
         except Exception as e:
             error_msg = f"Malformed _install.yml: {e!s}"
             if json_output:
-                console.print_json(
-                    json.dumps(
-                        {
-                            "status": "error",
-                            "message": error_msg,
-                            "agent_instruction": "Fix the _install.yml syntax using the mkn-constructor schema and retry push.",
-                        }
-                    )
+                agent_mode.write_json(
+                    {
+                        "status": "error",
+                        "message": error_msg,
+                        "agent_instruction": "Fix the _install.yml syntax using the mkn-constructor schema and retry push.",
+                    }
                 )
             else:
                 console.print(f"[bold red]Pre-Flight Linter Failed![/bold red] {error_msg}")
@@ -342,8 +362,8 @@ def push_template(
             raise typer.Exit(1)
     else:
         if not json_output:
-            console.print(
-                "[yellow]Warning: No _install.yml found in the template folder. Continuing push...[/yellow]"
+            warn(
+                "Warning", detail="No _install.yml found in the template folder. Continuing push..."
             )
 
     if not json_output:
@@ -365,19 +385,17 @@ def push_template(
         if isinstance(error_msg, dict):
             error_msg = error_msg.get("message", "Unknown error")
         if json_output:
-            console.print_json(json.dumps({"status": "error", "message": error_msg}))
+            agent_mode.write_json({"status": "error", "message": error_msg})
         else:
-            console.print(f"[red]Deployment failed:[/red] {error_msg}")
+            err("Deployment failed", detail=f"{error_msg}")
         raise typer.Exit(1)
 
     if json_output:
-        console.print_json(
-            json.dumps(
-                {
-                    "status": "success",
-                    "message": f"Successfully deployed custom template {target_path.name} to the cloud.",
-                }
-            )
+        agent_mode.write_json(
+            {
+                "status": "success",
+                "message": f"Successfully deployed custom template {target_path.name} to the cloud.",
+            }
         )
     else:
         console.print(

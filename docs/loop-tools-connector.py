@@ -39,9 +39,15 @@ import operator
 from datetime import datetime, timezone
 
 _OPS = {
-    ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
-    ast.Div: operator.truediv, ast.Pow: operator.pow, ast.Mod: operator.mod,
-    ast.USub: operator.neg, ast.UAdd: operator.pos, ast.FloorDiv: operator.floordiv,
+    ast.Add: operator.add,
+    ast.Sub: operator.sub,
+    ast.Mult: operator.mul,
+    ast.Div: operator.truediv,
+    ast.Pow: operator.pow,
+    ast.Mod: operator.mod,
+    ast.USub: operator.neg,
+    ast.UAdd: operator.pos,
+    ast.FloorDiv: operator.floordiv,
 }
 
 
@@ -61,7 +67,7 @@ def _calculate(args):
         return "error: no expression"
     try:
         return _safe_eval(ast.parse(expr, mode="eval").body)
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:
         return "error: " + str(e)
 
 
@@ -77,7 +83,7 @@ def dispatch(request_data: dict) -> dict:
             args = json.loads(raw)
         else:
             args = {}
-    except Exception:  # noqa: BLE001
+    except Exception:
         args = {}
 
     if tool == "get_datetime":
@@ -91,5 +97,8 @@ def dispatch(request_data: dict) -> dict:
 
     return {
         "status": True,
-        "data": {"tool_result": str(result), "tool_ok": tool in ("get_datetime", "calculate", "echo")},
+        "data": {
+            "tool_result": str(result),
+            "tool_ok": tool in ("get_datetime", "calculate", "echo"),
+        },
     }

@@ -12,13 +12,14 @@ Examples:
     machina factory list
 """
 
-import json as json_lib
 import time
 
 import typer
 from rich.panel import Panel
 
+from machina_cli import agent_mode
 from machina_cli.factory_client import FactoryClient
+from machina_cli.theme import err, warn
 from machina_cli.ui import cell, console, datetime_cell, make_table, status_cell
 
 app = typer.Typer(help="Trigger Factory coding-agent jobs")
@@ -53,9 +54,7 @@ def _parse_repo(repo: str | None) -> dict | None:
     if not repo:
         return None
     if "/" not in repo:
-        console.print(
-            f"[red]Invalid --repo '{repo}'. Use owner/name (e.g. machina-sports/sports-skills).[/red]"
-        )
+        err(f"Invalid --repo '{repo}'. Use owner/name (e.g. machina-sports/sports-skills).")
         raise SystemExit(1)
     owner, name = repo.split("/", 1)
     return {"owner": owner.strip(), "repo": name.strip()}
@@ -76,9 +75,7 @@ def run(
 ):
     """Kick off a new Factory build from a prompt."""
     if mode and mode not in VALID_MODES:
-        console.print(
-            f"[red]Invalid --mode '{mode}'. Choose one of: {', '.join(VALID_MODES)}.[/red]"
-        )
+        err(f"Invalid --mode '{mode}'. Choose one of", detail=f"{', '.join(VALID_MODES)}.")
         raise SystemExit(1)
 
     client = FactoryClient(project_id)
@@ -108,7 +105,7 @@ def run(
     job_id = result.get("projectId") or result.get("jobId") or result.get("id", "")
 
     if json_output:
-        console.print_json(json_lib.dumps(result, default=str))
+        agent_mode.write_json(result)
         return
 
     console.print(
@@ -136,7 +133,7 @@ def status(
     chain = client.get(f"/c/api/jobs/{job_id}/chain")
 
     if json_output:
-        console.print_json(json_lib.dumps(chain, default=str))
+        agent_mode.write_json(chain)
         return
 
     _render_chain(chain)
@@ -183,7 +180,7 @@ def logs(
         elif kind == "status":
             preview = ev.get("preview", "")
             if preview == "error":
-                console.print("  [red]Build reported an error.[/red]")
+                err("Build reported an error.")
         elif kind == "done":
             console.print("  [dim]— stream closed —[/dim]")
             break
@@ -224,7 +221,7 @@ def cancel(
     client = FactoryClient(project_id)
     result = client.post(f"/c/api/projects/{job_id}/cancel")
     status_val = result.get("status", "cancelled")
-    console.print(f"  [yellow]Job {job_id} → {status_val}[/yellow]")
+    warn(f"Job {job_id} → {status_val}")
 
 
 @app.command("open-pr")
@@ -247,7 +244,7 @@ def open_pr(
             )
         )
     else:
-        console.print(f"  [yellow]No PR available yet for {job_id}.[/yellow]")
+        warn(f"No PR available yet for {job_id}.")
 
 
 @app.command("list")
@@ -261,11 +258,11 @@ def list_jobs(
     recent = client.get("/c/api/projects/recent").get("projects", [])
 
     if json_output:
-        console.print_json(json_lib.dumps({"active": active, "recent": recent}, default=str))
+        agent_mode.write_json({"active": active, "recent": recent})
         return
 
     if not active and not recent:
-        console.print("[yellow]No Factory builds yet.[/yellow]")
+        warn("No Factory builds yet.")
         return
 
     if active:
@@ -310,13 +307,14 @@ def whoami(
     me = client.get("/c/api/me")
 
     if json_output:
-        console.print_json(json_lib.dumps(me, default=str))
+        agent_mode.write_json(me)
         return
 
     # Recognized if Factory returned a uid (session) or an org (api-key).
     if not me.get("uid") and not me.get("organization"):
         console.print(
-            "[yellow]Factory does not recognize you.[/yellow] Run [bold]machina login[/bold] (or set a valid project API key)."
+            "Factory does not recognize you.",
+            detail="run `machina login`, or set a valid project API key",
         )
         return
 
@@ -410,4 +408,4 @@ def _watch(client: FactoryClient, job_id: str, timeout: int = 1800):
         except SystemExit:
             pass
     elif elapsed >= timeout:
-        console.print("  [yellow]Timed out watching. The build may still be running.[/yellow]")
+        warn("Timed out watching. The build may still be running.")

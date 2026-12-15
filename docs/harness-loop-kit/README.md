@@ -183,6 +183,34 @@ pelo LLM e persistido pra a montagem de contexto do cliente consumir. O agent
 detect → heal → **resolve ids** → persist → repeat. *(Conservador: só links que resolvem a ids
 reais são gravados — o resto fica como órfão.)*
 
+**Investigator (belief state) — `belief.py`.** O heal deixou de decidir "o que fazer em seguida"
+só por **contagem** (mesmo remédio repetido; após 3 rodadas sem progresso, pagina um humano com
+*could NOT self-heal*). Contagem responde *quantas vezes* falhou, não *por quê*. A cada scan de
+uma aresta quebrada o connector calcula uma **distribuição sobre as causas concorrentes**
+(`pipeline_batch_inheritance`, `stale_backlog_draining`, `not_live_false_positive`,
+`heal_mechanism_failing`) a partir de evidências determinísticas — o broken caiu depois da rodada
+de heal? os fixtures flagados são os mesmos? os dispatches erraram? os fixtures são mesmo futuros?
+os grupos foram escritos no mesmo batch do pipeline? — e persiste como `value.belief` no doc
+`context_graph_health`. Regras: **código decide** (hipóteses, priors e likelihoods são tabelas em
+`belief.py`, auditáveis); o prompt `context-investigate-eval` **só narra** para o Slack; a crença
+só pode deixar o heal **mais conservador** (pula o heal que uma causa "não é defeito" explica;
+escala **antes e com motivo**) — o budget legado continua como teto (fail-closed). Nunca é
+chain-of-thought: distribuição + códigos de causa + linhas de evidência. `--replay` mostra o que o
+investigador teria dito em cada scan passado do pod (read-only). A CLI mostra a causa em
+`context-graph status` e os eventos `investigated`/`escalated` em `timeline`.
+**Aprendizado do heal ao vivo (staging, 2026-09-09):** vagas de chaveamento indefinidas (`W95 vs W96`) compartilham
+o texto "times ainda não definidos" por design e o workflow de pesquisa as descarta — o heal só recebe fixtures com os
+dois times definidos, e grupos só de placeholders são contados à parte (`broken_placeholder_edges`), como os jogos já
+encerrados. Sem isso, 3 de 5 slots do heal eram redespachados toda rodada e o backlog não drenava.
+**Catálogos (v0):** `analysis<->fixture` (validado ao vivo), `odd<->market<->fixture` (remap de id do
+bookmaker vs colisão do merge do refresh vs mercados outright, que legitimamente atravessam fixtures, vs
+markets sem refresh) e `surface<->users` por veredito (`degraded:odds`: markets sem refresh / API do bookmaker
+falhando / regressão do widget / mudança de mix de tráfego; `degraded:errors`: regressão de frontend / falhas
+upstream do chat / tráfego abusivo). `surface-verify.py` ganhou o passo `investigate_surface` (idade do market
+doc mais novo, pico de sessões, exceptions vs chat errors, progresso do heal) e o gate do heal de odds pela
+crença. Os dois catálogos novos foram escritos a partir da semântica dos scanners, ainda sem incidente ao vivo —
+trate os números como prior inicial.
+
 ## 6.1 `nodes.py` — biblioteca de nós compartilhados (padrão Pressbox)
 
 Os workflows da Machina já são *dados* (tasks + conditions + `$.get()`), mas cada

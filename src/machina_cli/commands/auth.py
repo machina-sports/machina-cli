@@ -1,11 +1,10 @@
 """Authentication commands: login, logout, whoami."""
 
-import json
-
 import typer
 from rich.console import Console
 from rich.panel import Panel
 
+from machina_cli import agent_mode
 from machina_cli.client import MachinaClient
 from machina_cli.config import (
     clear_credentials,
@@ -14,6 +13,7 @@ from machina_cli.config import (
     store_credential,
     store_session_token,
 )
+from machina_cli.theme import err, fix, interactive, ok, require_terminal, warn
 
 app = typer.Typer(help="Authentication commands")
 console = Console()
@@ -26,7 +26,10 @@ def _handle_mfa_challenge(client: "MachinaClient", data: dict) -> str | None:
     challenge_token = data.get("mfa_challenge_token", "")
     methods = data.get("mfa_methods", [])
 
-    console.print("[yellow]Two-factor authentication required.[/yellow]")
+    warn("Two-factor authentication required.")
+    require_terminal(
+        "A two-factor code", "machina login --api-key <key>", "sign in without a terminal with"
+    )
     console.print(f"Available methods: {', '.join(methods)}")
 
     # Determine method
@@ -58,6 +61,7 @@ def do_login(
     username: str | None = None,
     password: str | None = None,
     with_credentials: bool = False,
+    browser: bool = False,
 ):
     """
     Core login logic with 3 modes:
@@ -68,7 +72,7 @@ def do_login(
     # Mode 1: API key
     if api_key:
         store_credential("api_key", api_key)
-        console.print("[green]API key stored.[/green]")
+        ok("API key stored.")
 
         # Best-effort identity. CRITICAL: allow_fallback=False so a 5xx never swaps in
         # the session token (which would report the wrong identity), and the key is
@@ -101,18 +105,20 @@ def do_login(
         if label:
             console.print(f"Authenticated as [bold]{label}[/bold]")
         else:
-            console.print(
-                "[yellow]Key stored, but the server didn't confirm it (the auth endpoints "
-                "may not accept API keys, or returned an error). The key is kept — run a "
-                "command to use it, or set the MACHINA_API_KEY env var.[/yellow]"
+            warn(
+                "Key stored, but the server did not confirm it.",
+                detail="the auth endpoints may not accept API keys, or returned an error",
             )
+            fix("the key is kept — try it with", "machina whoami")
         return
 
     # Mode 3: Username/password (explicit flag)
     if with_credentials:
         if not username:
+            require_terminal("The username", "--username <name> --password <password>", "pass")
             username = typer.prompt("Username")
         if not password:
+            require_terminal("The password", "--password <password>", "pass")
             password = typer.prompt("Password", hide_input=True)
 
         client = MachinaClient()
@@ -127,14 +133,20 @@ def do_login(
             token = data.get("token")
 
         if not token:
-            console.print("[red]Login failed: no token received.[/red]")
+            err("Login failed: no token received.")
             raise typer.Exit(1)
 
         store_session_token(token)
-        console.print("[green]Login successful.[/green]")
+        ok("Login successful.")
         return
 
-    # Mode 2: Browser-based Clerk auth (default)
+    # Mode 2: Browser-based Clerk auth (default). It waits for someone to finish
+    # signing in, so without a terminal it only runs when asked for by name.
+    if not browser and not interactive():
+        err("Browser sign-in waits for a person, and there is no terminal here.")
+        fix("pass", "--api-key <key>  (or --browser to open it and wait)")
+        raise SystemExit(agent_mode.EXIT_USAGE)
+
     from machina_cli.browser_auth import browser_login
 
     session_url = get_config("session_url") or DEFAULT_SESSION_URL
@@ -142,7 +154,7 @@ def do_login(
     token = browser_login(session_url)
     if token:
         store_session_token(token)
-        console.print("[green]Login successful.[/green]")
+        ok("Login successful.")
 
         # Try to show who logged in
         client = MachinaClient()
@@ -173,14 +185,24 @@ def login(
     password: str | None = typer.Option(
         None, "--password", "-p", help="Password (requires --with-credentials)"
     ),
+    browser: bool = typer.Option(
+        False, "--browser", help="Open the browser sign-in even without a terminal, and wait"
+    ),
 ):
-    """Login to the Machina platform.
+    """Log in and return to your shell.
 
     Default: opens browser for Clerk authentication (magic link / SSO).
     Use --api-key for CI/CD, or --with-credentials for username/password.
+
+    Same implementation and same flags as `machina login`; that one opens the
+    interactive session afterwards, this one does not. Prefer this in scripts.
     """
     do_login(
-        api_key=api_key, username=username, password=password, with_credentials=with_credentials
+        api_key=api_key,
+        username=username,
+        password=password,
+        with_credentials=with_credentials,
+        browser=browser,
     )
 
 
@@ -188,7 +210,7 @@ def login(
 def logout():
     """Clear stored credentials and optionally clear browser session."""
     clear_credentials()
-    console.print("[green]Local credentials cleared.[/green]")
+    ok("Local credentials cleared.")
 
     # Open browser logout to clear session cookies (Clerk + machina session)
     session_url = get_config("session_url") or "https://session.machina.gg"
@@ -196,7 +218,7 @@ def logout():
 
     console.print("[dim]Opening browser to clear session cookies...[/dim]")
     webbrowser.open(f"{session_url}/logout")
-    console.print("[green]Logged out completely.[/green]")
+    ok("Logged out completely.")
 
 
 @app.command("clear-session")
@@ -207,7 +229,7 @@ def clear_session():
     """
     # Clear all stored credentials
     clear_credentials()
-    console.print("[green]All local credentials cleared.[/green]")
+    ok("All local credentials cleared.")
 
     # Open browser to clear session cookies on the SESSION app
     session_url = get_config("session_url") or "https://session.machina.gg"
@@ -231,10 +253,11 @@ def whoami(
 
     if not token:
         if json_output:
-            print(json.dumps({"authenticated": False, "error": "not authenticated"}))
+            agent_mode.write_json({"authenticated": False, "error": "not authenticated"})
         else:
-            console.print("[yellow]Not authenticated. Run `machina login` first.[/yellow]")
-        raise typer.Exit(1)
+            warn("Not authenticated.")
+            fix("sign in with", "machina login")
+        raise typer.Exit(agent_mode.EXIT_AUTH)
 
     client = MachinaClient()
     try:
@@ -243,7 +266,7 @@ def whoami(
         # MachinaClient raises SystemExit on HTTP/connection errors (detail on stderr);
         # in --json mode surface a parseable error on stdout instead of swallowing it.
         if json_output:
-            print(json.dumps({"authenticated": False, "error": "session lookup failed"}))
+            agent_mode.write_json({"authenticated": False, "error": "session lookup failed"})
             raise typer.Exit(1) from None
         raise
     user_data = result.get("data", {})
@@ -251,16 +274,14 @@ def whoami(
     auth_method = "API Key" if header_name == "X-Api-Token" else "Session Token"
 
     if json_output:
-        print(
-            json.dumps(
-                {
-                    "authenticated": True,
-                    "name": user_data.get("name"),
-                    "email": user_data.get("email"),
-                    "user_id": user_data.get("_id", user_data.get("id")),
-                    "auth_method": auth_method,
-                }
-            )
+        agent_mode.write_json(
+            {
+                "authenticated": True,
+                "name": user_data.get("name"),
+                "email": user_data.get("email"),
+                "user_id": user_data.get("_id", user_data.get("id")),
+                "auth_method": auth_method,
+            }
         )
         return
 

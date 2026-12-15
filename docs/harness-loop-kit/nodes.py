@@ -51,9 +51,8 @@ Usage:
 import json
 import os
 import sys
-
-import urllib.request
 import urllib.error
+import urllib.request
 
 BASE = os.environ.get("CLIENT_API_URL", "").rstrip("/")
 TOKEN = os.environ.get("API_TOKEN", "")
@@ -62,14 +61,18 @@ TOKEN = os.environ.get("API_TOKEN", "")
 def _req(method, path, body=None):
     url = f"{BASE}/{path.lstrip('/')}"
     data = json.dumps(body).encode() if body is not None else None
-    req = urllib.request.Request(url, data=data, method=method,
-                                 headers={"X-Api-Token": TOKEN, "Content-Type": "application/json"})
+    req = urllib.request.Request(
+        url,
+        data=data,
+        method=method,
+        headers={"X-Api-Token": TOKEN, "Content-Type": "application/json"},
+    )
     try:
         with urllib.request.urlopen(req, timeout=120) as r:
             return json.loads(r.read() or "{}")
     except urllib.error.HTTPError as e:
         return {"status": False, "error": {"message": f"HTTP {e.code}: {e.read()[:200]}"}}
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:
         return {"status": False, "error": {"message": str(e)}}
 
 
@@ -83,8 +86,10 @@ def _create(kind, body):
     _delete_by_name(kind, body["name"])
     res = _req("POST", kind, body)
     ok = res.get("status") in (True, "success")
-    print(f"  {'OK ' if ok else 'ERR'} {kind}/{body['name']}"
-          + ("" if ok else f"  -> {json.dumps(res.get('error'))[:120]}"))
+    print(
+        f"  {'OK ' if ok else 'ERR'} {kind}/{body['name']}"
+        + ("" if ok else f"  -> {json.dumps(res.get('error'))[:120]}")
+    )
     return ok
 
 
@@ -265,88 +270,153 @@ APPROVAL_UPDATED_VAL = "$.get('ap_new_value', {})"
 
 
 def definitions():
-    connector = {"name": "machina-nodes", "title": "Machina Nodes", "status": "active",
-                 "description": "shared action-node registry (slack_notify, github_issue, approvals) for workflow composition",
-                 "filename": "machina_nodes.py", "filetype": "pyscript", "filecontent": NODES_SRC,
-                 "commands": [{"name": "SlackNotify", "value": "slack_notify"},
-                              {"name": "GithubIssue", "value": "github_issue"},
-                              {"name": "ComposeApproval", "value": "compose_approval"},
-                              {"name": "ResolveApproval", "value": "resolve_approval"}]}
+    connector = {
+        "name": "machina-nodes",
+        "title": "Machina Nodes",
+        "status": "active",
+        "description": "shared action-node registry (slack_notify, github_issue, approvals) for workflow composition",
+        "filename": "machina_nodes.py",
+        "filetype": "pyscript",
+        "filecontent": NODES_SRC,
+        "commands": [
+            {"name": "SlackNotify", "value": "slack_notify"},
+            {"name": "GithubIssue", "value": "github_issue"},
+            {"name": "ComposeApproval", "value": "compose_approval"},
+            {"name": "ResolveApproval", "value": "resolve_approval"},
+        ],
+    }
     # Living documentation of the composition pattern: the workflow composes the
     # message in task INPUTS; the node just posts it. Any workflow can copy this task.
-    demo = {"name": "machina-nodes-demo", "title": "Machina Nodes Demo", "status": "active",
-            "description": "composition demo: compose in inputs -> slack_notify node",
-            "context-variables": {"debugger": {"enabled": True}},
-            "inputs": {"text": "$.get('text', '')"},
-            "outputs": {"notified": "$.get('nd_out', {})", "workflow-status": "'executed'"},
-            "tasks": [
-                {"name": "post", "type": "connector",
-                 "connector": {"command": "slack_notify", "name": "machina-nodes"},
-                 "inputs": {"text": "$.get('text', '')"},
-                 "outputs": {"nd_out": "$"}},
-            ]}
+    demo = {
+        "name": "machina-nodes-demo",
+        "title": "Machina Nodes Demo",
+        "status": "active",
+        "description": "composition demo: compose in inputs -> slack_notify node",
+        "context-variables": {"debugger": {"enabled": True}},
+        "inputs": {"text": "$.get('text', '')"},
+        "outputs": {"notified": "$.get('nd_out', {})", "workflow-status": "'executed'"},
+        "tasks": [
+            {
+                "name": "post",
+                "type": "connector",
+                "connector": {"command": "slack_notify", "name": "machina-nodes"},
+                "inputs": {"text": "$.get('text', '')"},
+                "outputs": {"nd_out": "$"},
+            },
+        ],
+    }
     # The REQUEST pattern: compose -> save the approval-request doc -> post the ask.
     # Any producer pipeline copies these three tasks (with its own title/preview/action)
     # to gate an action behind a human -- the "keep one door open" checkpoint.
     approval_demo = {
-        "name": "machina-approval-demo", "title": "Machina Approval Demo", "status": "active",
+        "name": "machina-approval-demo",
+        "title": "Machina Approval Demo",
+        "status": "active",
         "description": "request pattern: compose_approval -> save doc -> slack ask (approved action runs machina-nodes-demo)",
         "context-variables": {"debugger": {"enabled": True}},
-        "inputs": {"title": "$.get('title', 'Demo approval request')",
-                   "preview": "$.get('preview', 'Approve to post a confirmation message via machina-nodes-demo.')",
-                   "action_workflow": "$.get('action_workflow', 'machina-nodes-demo')",
-                   "action_inputs": "$.get('action_inputs', {'text': ':white_check_mark: approved action executed -- this message was gated behind a human approval.'})"},
+        "inputs": {
+            "title": "$.get('title', 'Demo approval request')",
+            "preview": "$.get('preview', 'Approve to post a confirmation message via machina-nodes-demo.')",
+            "action_workflow": "$.get('action_workflow', 'machina-nodes-demo')",
+            "action_inputs": "$.get('action_inputs', {'text': ':white_check_mark: approved action executed -- this message was gated behind a human approval.'})",
+        },
         "outputs": {"request": "$.get('ap_approval', {})", "workflow-status": "'executed'"},
         "tasks": [
-            {"name": "compose", "type": "connector",
-             "connector": {"command": "compose_approval", "name": "machina-nodes"},
-             "inputs": {"title": "$.get('title')", "preview": "$.get('preview')",
-                        "action_workflow": "$.get('action_workflow')",
-                        "action_inputs": "$.get('action_inputs')"},
-             "outputs": {"ap_approval": "$.get('approval')", "ap_slack": "$.get('slack_text')",
-                         "ap_composed": "$.get('composed', False)"}},
-            {"name": "save-request", "type": "document",
-             "condition": "$.get('ap_composed', False) == True",
-             "config": {"action": "save", "embed-vector": False, "force-update": True},
-             "documents": {"approval-request": APPROVAL_DOC_VAL}},
-            {"name": "ask", "type": "connector",
-             "condition": "$.get('ap_composed', False) == True",
-             "connector": {"command": "slack_notify", "name": "machina-nodes"},
-             "inputs": {"text": "$.get('ap_slack', '')"},
-             "outputs": {"ap_notified": "$"}},
-        ]}
+            {
+                "name": "compose",
+                "type": "connector",
+                "connector": {"command": "compose_approval", "name": "machina-nodes"},
+                "inputs": {
+                    "title": "$.get('title')",
+                    "preview": "$.get('preview')",
+                    "action_workflow": "$.get('action_workflow')",
+                    "action_inputs": "$.get('action_inputs')",
+                },
+                "outputs": {
+                    "ap_approval": "$.get('approval')",
+                    "ap_slack": "$.get('slack_text')",
+                    "ap_composed": "$.get('composed', False)",
+                },
+            },
+            {
+                "name": "save-request",
+                "type": "document",
+                "condition": "$.get('ap_composed', False) == True",
+                "config": {"action": "save", "embed-vector": False, "force-update": True},
+                "documents": {"approval-request": APPROVAL_DOC_VAL},
+            },
+            {
+                "name": "ask",
+                "type": "connector",
+                "condition": "$.get('ap_composed', False) == True",
+                "connector": {"command": "slack_notify", "name": "machina-nodes"},
+                "inputs": {"text": "$.get('ap_slack', '')"},
+                "outputs": {"ap_notified": "$"},
+            },
+        ],
+    }
     # The RESOLVE surface: any client (CLI `machina approvals`, Studio, MCP) executes
     # this with {request_id, decision, resolver} -- the in-pod logic stays shared.
     approval_resolve = {
-        "name": "machina-approval-resolve", "title": "Machina Approval Resolve", "status": "active",
+        "name": "machina-approval-resolve",
+        "title": "Machina Approval Resolve",
+        "status": "active",
         "description": "resolve an approval request: approve -> dispatch stored action; reject -> record",
         "context-variables": {"debugger": {"enabled": True}},
-        "inputs": {"request_id": "$.get('request_id', '')", "decision": "$.get('decision', '')",
-                   "resolver": "$.get('resolver', 'unknown')"},
-        "outputs": {"resolved": "$.get('ap_resolved', False)", "dispatch": "$.get('ap_dispatch', {})",
-                    "error": "$.get('ap_error', '')", "workflow-status": "'executed'"},
+        "inputs": {
+            "request_id": "$.get('request_id', '')",
+            "decision": "$.get('decision', '')",
+            "resolver": "$.get('resolver', 'unknown')",
+        },
+        "outputs": {
+            "resolved": "$.get('ap_resolved', False)",
+            "dispatch": "$.get('ap_dispatch', {})",
+            "error": "$.get('ap_error', '')",
+            "workflow-status": "'executed'",
+        },
         "tasks": [
-            {"name": "resolve", "type": "connector",
-             "connector": {"command": "resolve_approval", "name": "machina-nodes"},
-             "inputs": {"request_id": "$.get('request_id')", "decision": "$.get('decision')",
-                        "resolver": "$.get('resolver')"},
-             "outputs": {"ap_resolved": "$.get('resolved', False)", "ap_doc_id": "$.get('doc_id')",
-                         "ap_new_value": "$.get('new_value', {})", "ap_dispatch": "$.get('dispatch', {})",
-                         "ap_slack": "$.get('slack_text', '')",
-                         "ap_error": "$.get('error', $.get('skipped', ''))"}},
-            {"name": "mark-resolved", "type": "document",
-             "condition": "$.get('ap_resolved', False) == True",
-             "config": {"action": "update", "embed-vector": False, "force-update": True},
-             "filters": {"document_id": "$.get('ap_doc_id')"},
-             "documents": {"approval-request": APPROVAL_UPDATED_VAL}},
-            {"name": "confirm", "type": "connector",
-             "condition": "$.get('ap_resolved', False) == True",
-             "connector": {"command": "slack_notify", "name": "machina-nodes"},
-             "inputs": {"text": "$.get('ap_slack', '')"},
-             "outputs": {"ap_notified": "$"}},
-        ]}
-    return [("connector", connector), ("workflow", demo),
-            ("workflow", approval_demo), ("workflow", approval_resolve)]
+            {
+                "name": "resolve",
+                "type": "connector",
+                "connector": {"command": "resolve_approval", "name": "machina-nodes"},
+                "inputs": {
+                    "request_id": "$.get('request_id')",
+                    "decision": "$.get('decision')",
+                    "resolver": "$.get('resolver')",
+                },
+                "outputs": {
+                    "ap_resolved": "$.get('resolved', False)",
+                    "ap_doc_id": "$.get('doc_id')",
+                    "ap_new_value": "$.get('new_value', {})",
+                    "ap_dispatch": "$.get('dispatch', {})",
+                    "ap_slack": "$.get('slack_text', '')",
+                    "ap_error": "$.get('error', $.get('skipped', ''))",
+                },
+            },
+            {
+                "name": "mark-resolved",
+                "type": "document",
+                "condition": "$.get('ap_resolved', False) == True",
+                "config": {"action": "update", "embed-vector": False, "force-update": True},
+                "filters": {"document_id": "$.get('ap_doc_id')"},
+                "documents": {"approval-request": APPROVAL_UPDATED_VAL},
+            },
+            {
+                "name": "confirm",
+                "type": "connector",
+                "condition": "$.get('ap_resolved', False) == True",
+                "connector": {"command": "slack_notify", "name": "machina-nodes"},
+                "inputs": {"text": "$.get('ap_slack', '')"},
+                "outputs": {"ap_notified": "$"},
+            },
+        ],
+    }
+    return [
+        ("connector", connector),
+        ("workflow", demo),
+        ("workflow", approval_demo),
+        ("workflow", approval_resolve),
+    ]
 
 
 def main():
@@ -364,9 +434,14 @@ def main():
     print("Done." if ok else "Done with errors — check output above.")
     if "--run" in sys.argv:
         print("\nSmoke: posting one marked message via the demo workflow ...")
-        r = _req("POST", "workflow/execute/machina-nodes-demo",
-                 {"text": ":test_tube: machina-nodes — shared node library is live in this pod "
-                          "(slack_notify + github_issue registered)."})
+        r = _req(
+            "POST",
+            "workflow/execute/machina-nodes-demo",
+            {
+                "text": ":test_tube: machina-nodes — shared node library is live in this pod "
+                "(slack_notify + github_issue registered)."
+            },
+        )
         print("  execute status:", r.get("status"), "| error:", r.get("error"))
 
 

@@ -2,6 +2,106 @@
 
 All notable changes to machina-cli are documented here.
 
+## [0.13.1] - 2026-12-15
+
+### Fixed
+- **`machina connect` and `machina mcp url` no longer hand out a dead `/mcp/sse` URL.** Without `--probe` the bundle reported the legacy SSE path, which the public ingress stopped routing in the 2026-12 incident containment (it answers 404); the only public MCP path is the authenticated streamable `/mcp`. The unprobed payload now reports `<base>/mcp` with `transport: streamable-http` (still `verified: false`). `--probe` is unchanged: it negotiates streamable first and falls back to SSE only on 404/405.
+- **`access_denied` now says what to do.** A session token lists an enforced server's tools but every call is refused; the hint (and the `connect` warning for a session token) now points at a project API key via `machina connect <project> --mint`.
+- **`machina connect --mint` no longer fails with "Missing permission" for regular members.** Since core-api #243 a non-sysadmin may only search the API keys of an organization they belong to, and the key lookup sent only `project_id` + `name`, so the call was refused before `--mint` could reuse an existing `sportsclaw-<project>` key. The lookup now carries `organization_id`. `machina credentials list` gets `--org` for the same reason.
+- **A failed `--mint` is a typed `mint_failed` error with a hint** (creating a project key is admin-only; ask an org admin to run it once, later `--mint` runs reuse `sportsclaw-<project>`), instead of a bare "could not mint api key".
+
+## [0.13.0] - 2026-12-01
+
+The CLI becomes usable by an agent with nobody at the terminal. See "Using the CLI from an agent or a script" in the README.
+
+### Added
+- **`--json` is a contract, not just a format.** With `--json`, `-j` or `MACHINA_OUTPUT=json`, stdout carries JSON only (human lines move to stderr), every command answers in JSON, and failures that printed nothing parseable now print an error envelope with `type`, `message`, `detail` and the `fix` command. Every command accepts `--json`; the ones with nothing structured to return answer `{"ok": true, "messages": [...]}`.
+- `config set`, `org use`, `org create`, `project use`, `project create`, `credentials generate` and `credentials revoke` take `--json` and report what they changed.
+- `machina login` / `machina auth login` take `--browser` to open the browser sign-in even without a terminal.
+
+### Changed
+- **Not signed in exits with 77** (was 1), in both modes, so a script can tell it from a server failure. Missing `--org`/`--project` on `project create` and `credentials generate` exits with 2. The full table is in the README.
+- **No command waits for input without a terminal.** `login` without `--api-key` fails with exit 2 instead of waiting for a browser, `--with-credentials` without `--username`/`--password` names them, a `delete` without `--yes` names it, and `machina login` no longer opens the interactive session when there is no terminal.
+- `--json` output that was pretty-printed and coloured by Rich (`get` commands, `org usage`, `factory`, `mcp`) is now compact JSON, one document per line.
+
+## [0.12.0] - 2026-11-25
+
+Finishes the 0.11.0 rebrand: the chart primitives it shipped are now actually drawn, and the three naming questions it left open are resolved — without renaming anything.
+
+### Added
+- **`machina org usage` draws the window it reports.** A sparkline over the daily totals sits above the breakdown, each project gets a share bar, and each day gets a bar scaled to the window's peak. `theme.sparkline` and `theme.meter` shipped in 0.11.0 defined but called from nowhere; these are the surfaces that have the data, and tests now pin them so they cannot drift back into dead code. `--json` is unchanged and carries no drawing characters.
+- **`machina context-graph status` gains a Health column** — the share of a project's edges that come back clean, on the `health` ramp (an empty bar is the bad one). Staleness is already folded in, so an edge whose evidence has aged out is never counted green.
+
+### Changed
+- **`machina template` is deprecated in favour of `machina skills`.** It keeps working and keeps its flags, but warns and no longer appears in the catalog. The two are not identical: `skills install` bootstraps the constructor skill first, `template install` does not. The *module* is untouched — `skills` calls its functions directly, and only the CLI path warns.
+- **`machina login` and `machina auth login` now take the same flags** (`--api-key`, `--with-credentials`, `--username`, `--password`). They always shared an implementation but had diverged on flags and behaviour; the only difference now is what follows, and both say so: `login` opens the interactive session, `auth login` returns to your shell. `login --no-interactive` gives the `auth login` behaviour and is no longer hidden.
+- **`connect` and `mcp url` are documented as the layers they are**, rather than merged. `mcp url` resolves an endpoint and `mcp tools` lists what it serves; `connect` is built on them and adds the token, server name and optional minted key an agent needs. Collapsing them would have cost `--session` and `--mint` for no gain.
+- **37 more colour paints became status calls.** The 0.11.0 sweep only matched single-line `console.print("[red]…")`; messages whose string sat on its own line, or spanned lines by concatenation, were missed. `client.py`'s API error paths now report through the same vocabulary, with a remedy line on 401.
+
+### Fixed
+- `machina project use` no longer emits a stray `[/yellow]` when clearing a stale `client_api_url`.
+- The by-project, top-agents and by-day tables size to their content instead of stretching to the terminal, which left the label column stranded in whitespace once the bars were added.
+
+## [0.11.0] - 2026-11-25
+
+A design system for the terminal (#90). The CLI had grown to 24 command groups across four releases; the surface still worked, but it had stopped reading as one product. Nothing is renamed — every command, flag and action keeps the name it had.
+
+### Added
+- **The Machina Sports wordmark, rebuilt.** `brand.py` carries it as a half-block bitmap in three lockups, picked by terminal width (full → wordmark → `✦ MACHINA SPORTS`). The art is baked in as string literals, so there is no font, no rasteriser and no startup cost. The old banner stacked a narrow panel on a full-width one below 110 columns and left a large void; the lockup now follows the terminal instead.
+- **`theme.py` — one definition of what the CLI looks like.** Palette, status glyphs (`✓ ✕ ▲ ⓘ →`), meters, sparklines, section rules and key/value blocks, with ASCII fallbacks behind `MACHINA_ASCII`. `meter()` takes a `ramp`, because the same bar means opposite things in the two places it is drawn: a **usage** bar (quota, tokens, storage) goes red as it fills, a **health** bar (verified edges, pass rate) goes red as it empties. A flat series at zero draws on the floor and dim, so "no activity" never reads as steady mid-level traffic.
+- `--json` on `loop sessions`, `project status` and `version` — the reads that return data. The remaining commands are left deliberately: most are interactive actions (`auth login`), setters (`org use`) or streams (`factory watch`), where a JSON document would be fiction.
+
+### Changed
+- **One help surface.** `machina`, `machina --help` and the REPL's `help` now render the same catalog. They used to carry independent groupings and disagreed about the CLI's shape. Typer orders its help panels by where a command happens to be registered — top-level commands first, then groups — which no reordering can bend into a deliberate order, because no top-level command lives in `Resources`. So the root renders the catalog itself; sub-commands keep Typer's rich help, which is where actions and flags belong.
+- **24 commands regrouped from four groups into six** — Session, Resources, Run & watch, Build, Connect, CLI — following what you are doing rather than what the thing is. "Operations" had become a bucket holding 11 of 24 commands.
+- **The catalog is a map, not a manual.** A command spec carries the complete action list, which drives tab completion and the test that keeps the catalog honest against the registered commands, plus a curated subset for display. Printing all of them is what used to overflow the column and drop the `skills` continuation line into the description column.
+- **Colour is punctuation, not paint.** 104 whole-sentence colour tags became 117 status calls: the glyph carries the colour and the sentence stays default-foreground, so state still reads when output is piped or colour is off. Ten messages that embedded their remedy in prose now show it on its own line (`✕ No project selected.` followed by `→ select one with  machina project use <id>`).
+
+### Fixed
+- **`err`, `warn` and `fix` write to stderr.** `project_client`, `client`, `factory_client` and `browser_auth` already printed there deliberately, so that `--json` stays pipeable; routing them through the new status helpers would otherwise have moved their output to stdout unnoticed.
+- `machina agent --help` no longer reads "Create a agent".
+
+## [0.10.2] - 2026-11-18
+
+### Fixed
+- `machina workflow run <name> key=value` now delivers the params as the workflow's inputs. They were sent wrapped in `context-workflow`, which `/workflow/execute` and `/workflow/schedule` already apply, so every input arrived as `None` (e.g. `api-football-get-fixtures team=50` failed with "At least one parameter is required"). Applies to sync and `--async` runs (#88).
+
+## [0.10.1] - 2026-11-03
+
+### Added
+- `machina mcp url --session [--reveal]`: hands an agent your own login (`X-Session-Token` + `X-Project-Token` of the same user) for human-authored writes such as eval configs (DX-05). Masked unless `--reveal`; refuses when an API key is in use.
+
+### Fixed
+- MCP calls made with a `machina login` session (`mcp url --probe`, `mcp tools`, remote `skills`) now send the project token with the session, so project reads no longer fail with 403.
+- `agent create|update --file` refuses `workflows[]` entries that call workflows/skills missing from the project (`invalid_reference`), before writing (DX-02).
+
+## [0.10.0] - 2026-11-03
+
+Agent-first DX (epic 17tpepctxnh): the CLI now drives a project end to end without Studio detours.
+
+### Added
+- **`machina mcp url --probe` / `machina connect --probe` verify readiness for real (DX-01).** Streamable HTTP at `/mcp` first, legacy SSE at `/mcp/sse` only when the deployment answers 404/405 — never after a 401/403. Readiness means MCP handshake → `tools/list` (all pages) → `health_check` → one authenticated, read-only project search, so a wrong credential fails instead of looking ready. Typed errors (`missing_credentials`, `expired_credentials`, `wrong_project`, `access_denied`, `endpoint_unavailable`, `incompatible_protocol`, `health_check_failed`) and a versioned JSON schema (`machina.mcp.connection/v1`); tokens are never printed.
+- **`machina mcp tools [--search] [--describe] --json` (DX-01):** read-only capability discovery over the full cursor-paginated catalog, names and input schemas exactly as served.
+- **Installed project Skills via the pod (DX-03):** `machina skills show|docs|result` and `skills run --remote`. `skills list`/`info` no longer download the constructor skill as a side effect.
+- **`machina agent|workflow create|update|delete --file` (DX-02)** with a strict error contract: `status: false` or a numeric error status in an HTTP 200 body, and any 4xx/5xx, exit non-zero with a structured error.
+- **Truthful execution outcomes (DX-04):** `--wait/--timeout` long-poll the run; exit codes `0` completed, `1` failed, `2` partial, `3` timeout/unknown. A request timeout reports that the submission may have run and how to reconcile (`machina execution get <id>`) — never auto-resubmits. `execution get --workflow` reads workflow runs.
+
+### Fixed
+- `machina project use` clears a `client_api_url` configured for the previous project, so requests (and the API key) are never sent to the old project's host.
+- Direct API-key mode no longer serves a different selected project from the configured URL; the in-memory session cache is keyed on (project, endpoint).
+
+## [0.9.0] - 2026-09-10
+
+### Added
+- **Investigator catalogs for the other two edges.** `belief.py` now carries hypotheses for `odd<->market<->fixture` (bookmaker id remap vs refresh merge collision vs outright-like markets, which legitimately span fixtures, vs stale unrefreshed markets) and for `surface<->users`, one sub-catalog per verdict (`degraded:odds`: markets not refreshed / bookmaker API failing / widget regression / traffic-mix shift; `degraded:errors`: frontend regression / upstream chat failures / abusive traffic). `scan_odds` emits the evidence (`flagged_id_only`, `flagged_outright_like`, `hours_since_refresh`); the **surface-verify kit** gains an `investigate_surface` step (refresh age of the newest market doc, session spike, exceptions vs chat errors, heal progress), persists `value.belief` on the surface doc, gates the odds heal on the belief and narrates it for Slack via `surface-investigate-eval`. `machina context-graph status` renders the surface belief; `timeline` emits `investigated` / `escalated` for the surface too. These two catalogs were written from the scanners' semantics, not from a live incident yet — treat them as starting priors. New tests exec the surface connector locally, like the context-verify one.
+
+### Fixed
+- **Auto-heal no longer starves on undetermined bracket slots.** Live on staging, 3 of every 5 heal dispatches went to fixtures like `W95 vs W96` / `Brazil vs W78`: the research workflow drops undetermined fixtures by design (nothing to research until the teams are known), so they were re-dispatched every round and the backlog never drained (stuck at 18). `scan_edges` now hands the heal only team-determined live fixtures (`flagged[].fixture_ids`; the slots ride along as `undetermined_ids`), and groups made *entirely* of bracket slots — which share the "teams not yet known" text on purpose — are counted separately as `broken_placeholder_edges` / `placeholder_groups` instead of as misattributions (same treatment as already-played matches). Mixed groups stay broken: a real fixture carrying a placeholder's text is a live misattribution. The connector source now has a local test that exec's it against a fake `document_search`, the way the pod runs it.
+
+### Added
+- **Context Graph investigator (belief state).** The self-healing kit no longer decides "what next" by counting alone. `docs/harness-loop-kit/belief.py` (embedded verbatim into the `context-verify-tools` connector) keeps a Bayesian posterior over the competing causes of a broken `analysis<->fixture` edge — pipeline batch-inheritance, a draining backlog, a not-live false positive, a failing heal mechanism — updated every scan from deterministic evidence (did the last heal round move the count, are the flagged fixtures the same ones, did the dispatches error, are the fixtures really upcoming, were the groups written within one pipeline batch) and persisted as `value.belief` on the health doc. Code decides (hypotheses, priors, likelihoods are reviewable tables); the new `context-investigate-eval` prompt only narrates for Slack. The belief can only make healing more conservative — it skips a heal a not-a-defect cause explains and escalates earlier *with a reason* (e.g. "root cause needs a human", "heal mechanism failing") — while the legacy no-progress budget stays as the hard cap. `scan_edges` now also reports `live_groups`, `batch_groups`, `live_ids`, `unknown_status_ids` (the evidence). `python3 context-verify.py --replay` replays the investigator over a pod's existing trail, read-only; `--scan` runs one more audit round without re-provisioning.
+- **`machina context-graph status`** shows the investigator's belief under a degraded data edge (most likely cause, probability, confidence, runner-up, next check, and `heal skipped` / `escalated: <reason>` when the decision deviates from plain healing). **`timeline`** gains `investigated` (leading cause appeared/changed) and `escalated` (belief flipped to "needs a human", with the reason) events; docs written before the investigator existed render exactly as before.
+
 ## [0.8.2] - 2026-08-29
 
 ### Added
