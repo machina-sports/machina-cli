@@ -107,7 +107,7 @@ def _invoke(base, *args, cwd: Path | None = None):
     with (
         patch("machina_cli.commands.mcp.get_config", return_value="proj_1"),
         patch("machina_cli.commands.mcp.ProjectClient", client),
-        patch("machina_cli.config.resolve_auth_token", return_value=("X-Api-Token", GOOD_TOKEN)),
+        patch("machina_cli.commands.mcp.resolve_auth_token", return_value=("X-Api-Token", GOOD_TOKEN)),
     ):
         return runner.invoke(app, ["skills", *args])
 

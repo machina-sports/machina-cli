@@ -1,0 +1,75 @@
+# Local verification
+
+In any participating repository with its development dependencies installed, run
+`./scripts/verify-sdlc`. Python uses the active environment. Browser checks
+need Chromium (set `CHROMIUM_PATH` to its executable), and replay needs FFmpeg
+and ffprobe. Local servers need loopback access.
+
+The iOS checkout needs macOS, Xcode and XcodeGen. It executes the Swift
+follow-list cases and builds the app and tests for a generic simulator.
+Set `IOS_TEST_DESTINATION='platform=iOS Simulator,name=iPhone 17'` to run
+XCTest on an installed simulator instead.
+
+For a workspace of trusted sibling checkouts, run from machina-cli:
+
+```sh
+python3 scripts/verify_workspace.py --task local-smoke --report ../checks.jsonl
+```
+
+This executes each checkout's code with your permissions. Use a clean test
+environment without production credentials. The default root is the parent of
+machina-cli. Virtual environments default to each repo's .venv, or use
+`--env-root DIR` for DIR/repository-name/bin/python3. Use `--only sports-skills
+sportsclaw sportsclaw-machina` for a subset. Contracts compare the selected copies whenever
+at least two participants are included. A missing fixture, divergent bytes or failed command fails the run.
+The suppression count includes comments and test strings. It is an inventory.
+
+## Replaying a reported failure
+
+Give the case a short anonymized ID. Add a minimized fixture and a failing
+assertion to a suite selected by the local command. Run with `--task CASE
+--attempt 1` and the affected repositories. Fix the source, rerun with
+`--attempt 2` against the same report, and attach both receipts and the relevant
+test artifact. Keep the fixture in that suite. If the same failure recurs, check
+whether the API can make it impossible. Check the release signal for the same
+case before closing the incident.
+
+Each JSONL row records commit and dirty state, verification seconds, exit status
+and contract hashes. Use unique task IDs per change. Count first-attempt passes
+among attempt 1 rows for a fixed scope. Supply observed session totals with
+`--agent-seconds`, `--cost-usd`, `--regressions` and `--interventions`. Missing
+values are unknown. Never infer model time or cost from test duration.
+
+## Paired mechanical controls
+
+With the CLI development environment active, run
+`python3 scripts/paired_checks.py ../controls.jsonl` from a trusted checkout.
+Each pair uses fresh archives of the same commit and alternates which variant
+runs first. The three controls cover non-interactive JSON, rejection of an
+invalid renderer prop, and replay order and narration. Factory uses its already
+installed TypeScript dependencies. This checks that mechanical enforcement
+survives a missing reminder. It cannot measure how a model reads instructions
+or justify deleting guidance on its own.
+
+## Local live NBA journey
+
+Run from the trusted sibling workspace with this CLI installed, Node builds
+installed in both SportsClaw repos and a Mac with XcodeGen and an iPhone 17
+simulator runtime. Install Templates requirements-iptc-validator.txt, Sports
+Skills and their dependencies in each .venv or pass --env-root as above.
+The workspace video gate also needs numpy and opencv-python-headless.
+
+```sh
+machina verify journey live-sports --sport nba
+```
+
+The dated directory under evidence contains private prototype data. Keep it
+local. The command selects an in-progress game when available, otherwise
+the first game on today's Eastern slate. An empty day fails explicitly.
+Market discovery is league-wide, independent of the selected matchup.
+Templates regenerates the envelope and verifies production refusal. The
+SportsClaw deterministic answer and the authenticated local bridge use
+the same normalized ESPN read. No model, hosted customer or production
+feed is contacted. A disposable simulator opens the debug card directly.
+Inspect ios.png against the report. The receipt verifies card identity,
+not pixels. Use a fresh --output directory for every attempt.
