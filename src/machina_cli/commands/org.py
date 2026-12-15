@@ -92,7 +92,9 @@ def create(
 
     # Generate slug if not provided
     if not slug:
-        slug_result = client.post("organization/generate-slug", {"name": name})
+        # The route reads `organization_name`; a `name` body is answered with an
+        # error whose string code becomes an illegal HTTP status line.
+        slug_result = client.post("organization/generate-slug", {"organization_name": name})
         slug = slug_result.get("data", {}).get("slug", name.lower().replace(" ", "-"))
 
     result = client.post(

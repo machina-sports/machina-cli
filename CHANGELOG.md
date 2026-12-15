@@ -2,6 +2,12 @@
 
 All notable changes to machina-cli are documented here.
 
+## [Unreleased]
+
+### Fixed
+- **`machina org create` and `machina project create` work without `--slug`.** Both asked Core for a slug with `{"name": ...}`, but the routes read `organization_name` (org) and `organization_id` + `project_name` (project). Core answered with a string error code that it also used as the HTTP status, so the reply was the illegal status line `HTTP/1.1 0 DATA_REQUIRED` and the CLI crashed. This has been the case since the first scaffold, for every user, sysadmin included; only `--slug` avoided it.
+- **A malformed response from the API is an error, not a traceback.** `httpx.RemoteProtocolError` now ends the command with "Machina API sent a malformed response" and exit 1.
+
 ## [0.13.1] - 2026-12-15
 
 ### Fixed
