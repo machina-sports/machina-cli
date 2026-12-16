@@ -1,0 +1,57 @@
+{
+  "grant": {
+    "tenant": "demo",
+    "buyer": "external",
+    "approval": "approval",
+    "digest": "4728116ad6a1fda89a85509fa9990c6c0fe4b1a39af29027857336450839e6fd",
+    "cap": 50000,
+    "expires": 30,
+    "meter": "market_link_snapshot",
+    "currency": "USD",
+    "quantity": 1,
+    "accepts_partial": true
+  },
+  "request": {
+    "tenant": "demo",
+    "buyer": "external",
+    "approval": "approval",
+    "digest": "4728116ad6a1fda89a85509fa9990c6c0fe4b1a39af29027857336450839e6fd",
+    "cap": 50000,
+    "expires": 30,
+    "meter": "market_link_snapshot",
+    "currency": "USD",
+    "quantity": 1,
+    "accepts_partial": true
+  },
+  "submitted_at": 15,
+  "receipts": [
+    {
+      "kind": "usage",
+      "id": "usage",
+      "meter": "market_link_snapshot",
+      "currency": "USD",
+      "quantity": 1,
+      "amount": 50000,
+      "binding": "c3f3b5a228177ac96016a7126ce712f40b2199505570fc0ced13ae73582d7723"
+    },
+    {
+      "kind": "settlement",
+      "id": "settlement",
+      "meter": "market_link_snapshot",
+      "currency": "USD",
+      "quantity": 1,
+      "amount": 50000,
+      "binding": "c3f3b5a228177ac96016a7126ce712f40b2199505570fc0ced13ae73582d7723"
+    },
+    {
+      "kind": "artifact",
+      "sha256": "b2437a6aa53010b70011f253d0ef2e75d5a15350811531d9b82c27e77a706081",
+      "binding": "c3f3b5a228177ac96016a7126ce712f40b2199505570fc0ced13ae73582d7723"
+    },
+    {
+      "kind": "delivered",
+      "sha256": "b2437a6aa53010b70011f253d0ef2e75d5a15350811531d9b82c27e77a706081",
+      "binding": "c3f3b5a228177ac96016a7126ce712f40b2199505570fc0ced13ae73582d7723"
+    }
+  ]
+}

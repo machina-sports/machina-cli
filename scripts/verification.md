@@ -91,3 +91,40 @@ then rechecks the head and base before reporting success. The operator's GitHub
 account posts machina/local-verify-sdlc. Verify the status author and base before
 relying on it. This status covers the local gate only. Release checks, approvals
 and required GitHub Actions checks remain separate.
+
+## Commerce and editorial rehearsal
+
+Install the CLI from this checkout, or run `PYTHONPATH=src python3 -m machina_cli.commerce`
+with the same arguments. These commands do not purchase, trade, or handle wallet keys.
+
+```sh
+verify-commerce replay --report /tmp/replay.json
+verify-commerce reconcile --evidence tests/fixtures/commerce-receipt.json
+verify-commerce discover --report /tmp/discovery.json
+verify-commerce canary
+```
+
+Exit 0 means the selected check passed, 1 means a failed invariant or invalid input,
+and 2 means blocked or missing evidence. Every report marks the paid stage as not run.
+The canary is deliberately disabled and makes no network request. A separately reviewed
+buyer transport and explicit spend approval are required before any live payment.
+
+- Replay uses the Client API contract fixture
+  `docs/contracts/sports-markets/v1/examples/market-link-snapshot-billable-partial.json`.
+  It binds a simulated single-use grant, reopens the journal after a simulated interruption,
+  flags settlement without delivery, and matches the delivered artifact by digest.
+- Reconcile checks consistency of one redacted operator-supplied evidence bundle.
+  Use opaque identifiers, UTC epoch seconds and integer millionths of USD. The binding
+  is SHA-256 over compact, sorted JSON of the grant. Copy the same binding to each event.
+  The cost field is optional and must include all direct costs. This command cannot
+  authenticate a receipt or prove a buyer paid. Never supply raw payment credentials.
+- Discover uses anonymous GETs only. The storefront manifest and four session-specific
+  service schemas are compared against the reviewed pay-as-you-go catalog. Seller discovery
+  is a separate GET. A UCL scope discrepancy blocks readiness. Schema hashes refer to the
+  observed bytes after JSON normalization and may vary with session URLs. Do not refresh
+  expectations from unreviewed live values. Do not run discovery on the five-minute monitor.
+
+Run `scripts/verify-editorial` with trusted sibling sports-skills and machina-templates
+checkouts. Set SKILLS_PYTHON and TEMPLATES_PYTHON to their absolute development
+interpreter paths. The script verifies fixture parity and exercises two synthetic finals
+through a persistent editor review, including a refused stale export. No publishing occurs.

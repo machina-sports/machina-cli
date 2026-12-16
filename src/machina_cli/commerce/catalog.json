@@ -1,0 +1,124 @@
+{
+  "observed": "2026-12-15",
+  "url": "https://agents.machina.gg/manifest.json",
+  "acceptingOrders": true,
+  "plan": "payg",
+  "currency": "USD",
+  "services": [
+    "finished-content",
+    "forecasts",
+    "market-link-snapshot",
+    "match-context"
+  ],
+  "meters": [
+    {
+      "meterSlug": "resolve",
+      "serviceSlug": "match-context",
+      "priceUsd": "0.010000",
+      "unit": "call",
+      "unitSize": 1,
+      "path": "/world-cup/v1/resolve",
+      "defaultMaxQuantity": 1
+    },
+    {
+      "meterSlug": "schedule",
+      "serviceSlug": "match-context",
+      "priceUsd": "0.010000",
+      "unit": "call",
+      "unitSize": 1,
+      "path": "/world-cup/v1/get-schedule",
+      "defaultMaxQuantity": 1
+    },
+    {
+      "meterSlug": "event_context",
+      "serviceSlug": "match-context",
+      "priceUsd": "0.010000",
+      "unit": "call",
+      "unitSize": 1,
+      "path": "/world-cup/v1/get-event-context",
+      "defaultMaxQuantity": 1
+    },
+    {
+      "meterSlug": "standings",
+      "serviceSlug": "match-context",
+      "priceUsd": "0.010000",
+      "unit": "call",
+      "unitSize": 1,
+      "path": "/world-cup/v1/get-standings",
+      "defaultMaxQuantity": 1
+    },
+    {
+      "meterSlug": "squads",
+      "serviceSlug": "match-context",
+      "priceUsd": "0.010000",
+      "unit": "call",
+      "unitSize": 1,
+      "path": "/world-cup/v1/get-squads",
+      "defaultMaxQuantity": 1
+    },
+    {
+      "meterSlug": "injuries",
+      "serviceSlug": "match-context",
+      "priceUsd": "0.010000",
+      "unit": "call",
+      "unitSize": 1,
+      "path": "/world-cup/v1/get-injuries",
+      "defaultMaxQuantity": 1
+    },
+    {
+      "meterSlug": "player_performance",
+      "serviceSlug": "match-context",
+      "priceUsd": "0.010000",
+      "unit": "call",
+      "unitSize": 1,
+      "path": "/world-cup/v1/get-player-performance-context",
+      "defaultMaxQuantity": 1
+    },
+    {
+      "meterSlug": "match_forecast",
+      "serviceSlug": "forecasts",
+      "priceUsd": "0.120000",
+      "unit": "call",
+      "unitSize": 1,
+      "path": "/world-cup/v1/get-match-forecast",
+      "defaultMaxQuantity": 1
+    },
+    {
+      "meterSlug": "backtest",
+      "serviceSlug": "forecasts",
+      "priceUsd": "0.120000",
+      "unit": "call",
+      "unitSize": 1,
+      "path": "/world-cup/v1/backtest-forecasts",
+      "defaultMaxQuantity": 1
+    },
+    {
+      "meterSlug": "match_recap",
+      "serviceSlug": "finished-content",
+      "priceUsd": "0.400000",
+      "unit": "call",
+      "unitSize": 1,
+      "path": "/world-cup/v1/skills/match-recap",
+      "defaultMaxQuantity": 1
+    },
+    {
+      "meterSlug": "player_spotlight",
+      "serviceSlug": "finished-content",
+      "priceUsd": "0.400000",
+      "unit": "call",
+      "unitSize": 1,
+      "path": "/world-cup/v1/skills/player-spotlight",
+      "defaultMaxQuantity": 1
+    },
+    {
+      "meterSlug": "market_link_snapshot",
+      "serviceSlug": "market-link-snapshot",
+      "priceUsd": "0.050000",
+      "unit": "snapshot",
+      "unitSize": 1,
+      "path": "/markets/v1/link-snapshot",
+      "defaultMaxQuantity": 1
+    }
+  ],
+  "discovery": "Resolve service.openapi from the live manifest. Storefront URL identifiers rotate."
+}

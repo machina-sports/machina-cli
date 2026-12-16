@@ -41,6 +41,7 @@ Repository = "https://github.com/machina-sports/machina-cli"
 Issues = "https://github.com/machina-sports/machina-cli/issues"
 
 [project.scripts]
+verify-commerce = "machina_cli.commerce.__main__:main"
 machina = "machina_cli.main:run"
 
 [project.optional-dependencies]
