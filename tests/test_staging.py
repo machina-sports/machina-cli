@@ -84,3 +84,34 @@ def test_meter_bound_receipts(meter, price):
             reconcile(db, grant, dict(base, kind=kind, id=kind))
         db.record(grant, cost=100)
         assert db.result(grant) == {"status": "matched", "margin_micros": price - 100}
+
+
+def test_standalone_analysis_requires_customer_and_review_evidence():
+    doc = catalog()
+    paths = doc["paths"]
+    for key in [*st.PROPOSED, st.FREE]:
+        del paths[key]
+    from copy import deepcopy
+
+    path = "/markets/v1/analyze"
+    op = deepcopy(catalog()["paths"]["/trends/v1/market-history"]["post"])
+    paths[path] = {"post": op}
+    payment = op["x-payment-info"]
+    payment["access"] = "payg"
+    payment["rates"][0].update(service="market-analysis", meter="market_analysis")
+    op["x-zeroclick-services"] = ["market-analysis"]
+    props = {
+        "markets": {"minItems": 2, "maxItems": 2, "items": {"required": ["terms"]}},
+        "threshold_bps": {},
+        "authorized_for_processing": {"const": True},
+    }
+    op["requestBody"]["content"]["application/json"]["schema"].update(
+        required=list(props), properties=props, additionalProperties=False
+    )
+    result = st.preflight(doc)
+    assert result["status"] == "blocked" and result["draft_meters"] == 1
+    assert "settlement_mismatch_check" in result["missing_evidence"][path]
+    assert st.PRICES["market_analysis"] == 20_000
+    props["authorized_for_processing"]["const"] = False
+    with pytest.raises(ValueError):
+        st.preflight(doc)
