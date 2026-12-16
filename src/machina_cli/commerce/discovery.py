@@ -1,4 +1,4 @@
-"""Anonymous GETs for the manifest, four service descriptions and seller discovery."""
+"""Anonymous GETs for the manifest, service descriptions and seller discovery."""
 
 import hashlib
 import json
@@ -11,6 +11,15 @@ URL = "https://agents.machina.gg/manifest.json"
 SELLER = "https://api.machina.gg/markets/v1/link-snapshot"
 BASE = json.loads(Path(__file__).with_name("catalog.json").read_text())
 CATALOG = BASE["meters"]
+ANALYSIS = dict(
+    meterSlug="market_analysis",
+    serviceSlug="market-analysis",
+    priceUsd="0.020000",
+    unit="call",
+    unitSize=1,
+    path="/markets/v1/analyze",
+    defaultMaxQuantity=1,
+)
 
 
 def digest(value):
@@ -57,16 +66,19 @@ def price(m):
 def inspect(read):
     manifest = read(URL)
     services = index(manifest["services"], "slug")
+    catalog = [*CATALOG, ANALYSIS] if ANALYSIS["serviceSlug"] in services else CATALOG
     require(
-        manifest["acceptingOrders"] is True and set(services) == set(BASE["services"]), "services"
+        manifest["acceptingOrders"] is True
+        and set(services) == {m["serviceSlug"] for m in catalog},
+        "services",
     )
     plan = index(manifest["plans"], "slug")["payg"]
     prices = index(plan["prices"], "meterSlug")
-    require(plan["billingMode"] == "payg" and len(prices) == len(CATALOG), "payg")
+    require(plan["billingMode"] == "payg" and len(prices) == len(catalog), "payg")
     ucl = False
     schemas = {}
     for slug, service in services.items():
-        meters = [m for m in CATALOG if m["serviceSlug"] == slug]
+        meters = [m for m in catalog if m["serviceSlug"] == slug]
         listing = index(service["meters"], "key")
         require(len(listing) == len(meters), "service meter count")
         link = service["openapi"]
@@ -99,6 +111,19 @@ def inspect(read):
             require(operation["x-zeroclick-services"] == [slug], "service binding")
             if key == "market_link_snapshot":
                 ucl = "/sports/ucl/" in json.dumps(operation["requestBody"])
+            if key == "market_analysis":
+                body = operation["requestBody"]["content"]["application/json"]["schema"]
+                props = body["properties"]
+                markets = props["markets"]
+                require(
+                    {"authorized_for_processing", "markets", "threshold_bps"}
+                    <= set(body["required"])
+                    and props["authorized_for_processing"]["const"] is True
+                    and markets["minItems"] == markets["maxItems"] == 2
+                    and {"terms", "points", "event_urn", "outcome"}
+                    <= set(markets["items"]["required"]),
+                    "market analysis input",
+                )
             payment = operation["x-payment-info"]
             require(payment["access"] == "payg" and payment["price"] == price(m), "operation price")
             require(
@@ -130,7 +155,7 @@ def inspect(read):
         "seller_prototype": seller["availability"] == "prototype",
         "blockers": ([] if ucl == advertised else ["ucl_scope_mismatch"])
         + ([] if seller["contract"] == "sports-market-link-snapshot/1" else ["unknown_contract"]),
-        "catalog_sha256": digest(CATALOG),
+        "catalog_sha256": digest(catalog),
         "schema_sha256": schemas,
         "operations": len(prices),
         "services": len(services),
