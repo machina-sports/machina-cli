@@ -212,3 +212,43 @@ def test_only_anonymous_public_documents(monkeypatch):
         with pytest.raises(ValueError):
             d.fetch(link)
     assert calls == [("GET", d.URL, {"timeout": 10, "follow_redirects": False, "trust_env": False})]
+
+
+def test_market_comparison_expansion():
+    docs = d.example()
+    slug = "market-analysis"
+    link = f"https://agents.machina.gg/zcj/session/services/{slug}/openapi.json"
+    docs[d.URL]["services"].append(
+        dict(
+            slug=slug,
+            openapi=link,
+            meters=[dict(key="market_analysis", unit="call", plans=["payg"])],
+        )
+    )
+    docs[d.URL]["plans"][0]["prices"].append(d.ANALYSIS.copy())
+    fields = {
+        "authorized_for_processing": {"const": True},
+        "markets": {
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {"required": ["terms", "points", "event_urn", "outcome"]},
+        },
+        "threshold_bps": {},
+    }
+    body = {"properties": fields, "required": list(fields)}
+    docs[link] = {
+        "paths": {
+            d.ANALYSIS["path"]: {
+                "post": {
+                    "x-zeroclick-services": [slug],
+                    "x-payment-info": {"access": "payg", "price": d.price(d.ANALYSIS)},
+                    "requestBody": {"content": {"application/json": {"schema": body}}},
+                    "responses": {"200": {}},
+                }
+            }
+        }
+    }
+    assert d.inspect(docs.__getitem__)["operations"] == 13
+    fields["authorized_for_processing"]["const"] = False
+    with pytest.raises(d.Drift):
+        d.inspect(docs.__getitem__)
