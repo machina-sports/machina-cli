@@ -8,6 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from .discovery import digest
+from .staging import PRICES
 
 METER = "market_link_snapshot"
 PRICE = 50_000  # USD millionths
@@ -51,11 +52,12 @@ class Journal:
                 for v in (grant.tenant, grant.buyer, grant.approval, grant.digest)
             )
             or grant.currency != "USD"
-            or grant.meter != METER
+            or not isinstance(grant.meter, str)
+            or grant.meter not in PRICES
             or type(grant.quantity) != int
             or grant.quantity != 1
             or type(grant.cap) != int
-            or grant.cap < PRICE
+            or grant.cap < PRICES[grant.meter]
             or type(grant.expires) != int
             or grant.expires <= now
         ):
@@ -117,7 +119,9 @@ class Journal:
             status = "matched"
         return {
             "status": status,
-            "margin_micros": PRICE - cost if status == "matched" and cost is not None else None,
+            "margin_micros": PRICES[grant.meter] - cost
+            if status == "matched" and cost is not None
+            else None,
         }
 
 
@@ -126,10 +130,10 @@ def reconcile(db, grant, receipt):
         raise ValueError("order mismatch")
     if receipt["kind"] in ("usage", "settlement"):
         if (
-            receipt["meter"] != METER
+            receipt["meter"] != grant.meter
             or receipt["currency"] != "USD"
             or type(receipt["amount"]) != int
-            or receipt["amount"] != PRICE
+            or receipt["amount"] != PRICES[grant.meter]
             or type(receipt["quantity"]) != int
             or receipt["quantity"] != 1
             or not isinstance(receipt["id"], str)
@@ -149,7 +153,8 @@ def snapshot(doc, grant):
     coverage = doc["coverage"]
     missing = [r["venue"] for r in coverage["missing"]]
     if (
-        doc["service"] != "market-link-snapshot"
+        grant.meter != METER
+        or doc["service"] != "market-link-snapshot"
         or doc["contract"] != "sports-market-link-snapshot/1"
         or doc["billable"] is not True
         or doc["execution_guaranteed"] is not False
