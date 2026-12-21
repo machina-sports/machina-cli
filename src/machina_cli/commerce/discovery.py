@@ -11,15 +11,15 @@ URL = "https://agents.machina.gg/manifest.json"
 SELLER = "https://api.machina.gg/markets/v1/link-snapshot"
 BASE = json.loads(Path(__file__).with_name("catalog.json").read_text())
 CATALOG = BASE["meters"]
-ANALYSIS = dict(
-    meterSlug="market_analysis",
-    serviceSlug="market-analysis",
-    priceUsd="0.020000",
-    unit="call",
-    unitSize=1,
-    path="/markets/v1/analyze",
-    defaultMaxQuantity=1,
-)
+ANALYSIS = {
+    "meterSlug": "market_analysis",
+    "serviceSlug": "market-analysis",
+    "priceUsd": "0.020000",
+    "unit": "call",
+    "unitSize": 1,
+    "path": "/markets/v1/analyze",
+    "defaultMaxQuantity": 1,
+}
 
 
 def digest(value):

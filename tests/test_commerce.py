@@ -219,11 +219,11 @@ def test_market_comparison_expansion():
     slug = "market-analysis"
     link = f"https://agents.machina.gg/zcj/session/services/{slug}/openapi.json"
     docs[d.URL]["services"].append(
-        dict(
-            slug=slug,
-            openapi=link,
-            meters=[dict(key="market_analysis", unit="call", plans=["payg"])],
-        )
+        {
+            "slug": slug,
+            "openapi": link,
+            "meters": [{"key": "market_analysis", "unit": "call", "plans": ["payg"]}],
+        }
     )
     docs[d.URL]["plans"][0]["prices"].append(d.ANALYSIS.copy())
     fields = {
