@@ -20,59 +20,31 @@ CONSTRUCTOR_SKILL_PATH = "skills/mkn-constructor"
 CONSTRUCTOR_LOCAL_DIR = "mkn-constructor"
 
 
-def _download_template_files(template_path: str, repo: str, branch: str):
-    """Download local package files from GitHub without requiring project context."""
-    import urllib.parse
-
-    import httpx
-
-    target_dir = Path.cwd() / Path(template_path).name
-    target_dir.mkdir(parents=True, exist_ok=True)
-
-    repo_cleaned = repo.replace(".git", "").replace(".git/", "").rstrip("/")
-    if "github.com/" in repo_cleaned:
-        owner_repo = repo_cleaned.split("github.com/")[1]
-    else:
-        owner_repo = "machina-sports/machina-templates"
-
-    def download_dir(remote_path: str, local_dir: Path, http_client):
-        api_url = f"https://api.github.com/repos/{owner_repo}/contents/{urllib.parse.quote(remote_path)}?ref={branch}"
-        resp = http_client.get(api_url, headers={"Accept": "application/vnd.github.v3+json"})
-        resp.raise_for_status()
-        files = resp.json()
-        if isinstance(files, list):
-            for file_info in files:
-                file_type = file_info.get("type")
-                file_name = file_info.get("name")
-                if not file_name:
-                    continue
-                if file_type == "file":
-                    download_url = file_info.get("download_url")
-                    if download_url:
-                        file_resp = http_client.get(download_url)
-                        file_resp.raise_for_status()
-                        with open(local_dir / file_name, "wb") as f:
-                            f.write(file_resp.content)
-                elif file_type == "dir":
-                    sub_local = local_dir / file_name
-                    sub_local.mkdir(parents=True, exist_ok=True)
-                    download_dir(f"{remote_path}/{file_name}", sub_local, http_client)
-
-    with httpx.Client(timeout=30.0) as http_client:
-        download_dir(template_path, target_dir, http_client)
-
-
 def _ensure_constructor_installed(
     repo: str = template.DEFAULT_REPO,
     branch: str = template.DEFAULT_BRANCH,
+    required: bool = False,
 ):
-    """Best-effort local bootstrap of mkn-constructor into the current workspace."""
+    """Local bootstrap of mkn-constructor into the current workspace.
+
+    Best effort unless `required`: it is an authoring aid, so not getting it must
+    not stop an install or a push.
+    """
+    import httpx
+
     local_dir = Path.cwd() / CONSTRUCTOR_LOCAL_DIR
-    if local_dir.exists():
+    if local_dir.is_dir() and any(local_dir.iterdir()):
         return
 
     console.print(f"[dim]Bootstrapping constructor skill locally:[/dim] {CONSTRUCTOR_SKILL_PATH}")
-    _download_template_files(CONSTRUCTOR_SKILL_PATH, repo=repo, branch=branch)
+    try:
+        template.download_files(CONSTRUCTOR_SKILL_PATH, repo, branch, recursive=True)
+    except (httpx.HTTPError, ValueError, OSError) as error:
+        detail = str(error).splitlines()[0] if str(error) else type(error).__name__
+        if required:
+            err("Could not download the constructor skill", detail=detail)
+            raise typer.Exit(1) from None
+        warn("Continuing without the constructor skill", detail=detail)
 
 
 @app.command("list")
@@ -108,7 +80,7 @@ def install_skill(
 ):
     """Install a skill/package from the registry."""
     _ensure_constructor_installed(repo=repo, branch=branch)
-    return template.install_template(
+    return template.install(
         template_path=skill_path,
         project_id=project_id,
         repo=repo,
@@ -287,7 +259,7 @@ def constructor_bridge(
 ):
     """Use mkn-constructor as the built-in authoring bridge for new skills/templates/connectors."""
     if install:
-        _ensure_constructor_installed(repo=repo, branch=branch)
+        _ensure_constructor_installed(repo=repo, branch=branch, required=True)
 
     console.print(
         Panel.fit(
