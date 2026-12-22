@@ -212,8 +212,10 @@ def shell_prompt():
     if not token:
         return
 
-    org_name = get_config("default_organization_name") or ""
-    proj_name = get_config("default_project_name") or ""
+    org_name = (
+        get_config("default_organization_name") or get_config("default_organization_id") or ""
+    )
+    proj_name = get_config("default_project_name") or get_config("default_project_id") or ""
 
     if org_name and proj_name:
         print(f"✦ {org_name}/{proj_name}")

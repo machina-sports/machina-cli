@@ -117,9 +117,10 @@ def create(
     )
 
     proj_id = result.get("data", {}).get("id", "")
-    made_default = not get_config("default_project_id")
+    made_default = bool(proj_id) and not get_config("default_project_id")
     if made_default:
         set_config("default_project_id", proj_id)
+        set_config("default_project_name", name)
     if json_output:
         agent_mode.write_json(
             {
@@ -145,6 +146,9 @@ def use(
     """Set default project."""
     previous = get_config("default_project_id")
     set_config("default_project_id", project_id)
+    # Drop the old name first: left behind, it makes the prompt show the previous
+    # project while commands run on this one.
+    set_config("default_project_name", "")
 
     # A direct `client_api_url` (Factory sandbox, CI/CD) belongs to the project
     # that was default when it was configured. Keeping it after a switch would
@@ -158,6 +162,7 @@ def use(
 
     # Try to resolve project name for display and shell prompt
     name = ""
+    unknown = False
     try:
         client = MachinaClient()
         result = client.post(
@@ -169,14 +174,23 @@ def use(
                 "sorters": ["name", 1],
             },
         )
-        for proj in extract_collection(result):
+        rows = extract_collection(result)
+        for proj in rows:
             if proj.get("project_id") == project_id:
                 name = proj.get("project_name", "")
                 if name:
                     set_config("default_project_name", name)
                 break
+        else:
+            unknown = len(rows) < 100  # a full page may simply not reach it
     except Exception:
         pass
+
+    if unknown:
+        warn(
+            f"Project {project_id} is not in your project list.",
+            detail="check the ID with `machina project list`",
+        )
 
     if json_output:
         agent_mode.write_json({"default_project_id": project_id, "name": name or None})
