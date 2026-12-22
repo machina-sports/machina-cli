@@ -6,9 +6,8 @@ import sys
 import typer
 from rich.panel import Panel
 
-from machina_cli import agent_mode, config_resources, execution_outcome
+from machina_cli import agent_mode, config_resources, execution_outcome, run_params
 from machina_cli.project_client import ProjectAPIError, ProjectClient
-from machina_cli.theme import warn
 from machina_cli.ui import (
     cell,
     console,
@@ -137,6 +136,7 @@ def run_workflow(
         machina workflow run my-workflow --async
         machina workflow run my-workflow --async --watch
     """
+    context = run_params.parse(params)
     client = ProjectClient(project_id)
 
     # Fetch workflow to get available inputs
@@ -146,20 +146,6 @@ def run_workflow(
         wf_data = {}
 
     available_inputs = wf_data.get("inputs", {})
-
-    # Parse key=value parameters
-    context = {}
-    if params:
-        for param in params:
-            if "=" in param:
-                key, value = param.split("=", 1)
-                if value.lower() in ("true", "false"):
-                    value = value.lower() == "true"
-                elif value.isdigit():
-                    value = int(value)
-                context[key] = value
-            else:
-                warn(f"Ignoring invalid param '{param}' (expected key=value)")
 
     # Interactive mode: if no params and there are available inputs, show them
     if not params and available_inputs and sys.stdin.isatty():
@@ -186,11 +172,7 @@ def run_workflow(
 
             value = typer.prompt(f"  {key}{hint}", default="", show_default=False)
             if value:
-                if value.lower() in ("true", "false"):
-                    value = value.lower() == "true"
-                elif value.isdigit():
-                    value = int(value)
-                context[key] = value
+                context[key] = run_params.value_of(value)
 
         if not context:
             console.print()

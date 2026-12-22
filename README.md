@@ -453,10 +453,10 @@ Pass `--json` (or `-j`), or set `MACHINA_OUTPUT=json`, and every command follows
 
 | Code | Meaning |
 |------|---------|
-| `0` | Success. For `workflow run`, `agent run` and `skills run` / `skills result`: the run completed. |
+| `0` | Success. For `workflow run`, `agent run` and `skills run` / `skills result`: the run completed. For `factory watch` and `--watch`: the build completed. |
 | `1` | The command or the run failed: API error, not found, network. |
 | `2` | Usage error: unknown or missing flag or argument, or input that needs a terminal (the message names the flag). For run commands, also: the run ended `partial`. |
-| `3` | Run commands only: the outcome is unknown (still running, or could not be confirmed). |
+| `3` | Run and `factory` watch commands only: the outcome is unknown (still running, or could not be confirmed). |
 | `77` | Not signed in. Sign in with `machina login --api-key <key>` or set `MACHINA_API_KEY`. |
 | `130` | Interrupted. |
 

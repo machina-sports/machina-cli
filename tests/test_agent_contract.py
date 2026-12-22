@@ -154,11 +154,11 @@ def test_no_command_is_a_usage_error(isolated, capsys):
 
 
 def test_mutation_commands_report_what_they_changed(isolated, capsys):
-    code, _, (doc,) = _run(["config", "set", "region", "eu", "--json"], capsys)
+    code, _, (doc,) = _run(["config", "set", "output_format", "json", "--json"], capsys)
 
     assert code == 0
-    assert doc == {"key": "region", "value": "eu"}
-    assert config.get_config("region") == "eu"
+    assert doc == {"key": "output_format", "value": "json"}
+    assert config.get_config("output_format") == "json"
 
 
 def test_require_terminal_exits_2_and_names_the_flag(monkeypatch, capsys):
@@ -174,9 +174,9 @@ def test_require_terminal_exits_2_and_names_the_flag(monkeypatch, capsys):
 def test_human_output_is_unchanged_without_json(isolated, capsys):
     from typer.testing import CliRunner
 
-    result = CliRunner().invoke(app, ["config", "set", "region", "eu"])
+    result = CliRunner().invoke(app, ["config", "set", "output_format", "json"])
 
     assert result.exit_code == 0
-    assert "region" in result.output
+    assert "output_format" in result.output
     with pytest.raises(json.JSONDecodeError):
         json.loads(result.output)

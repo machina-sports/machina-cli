@@ -6,14 +6,18 @@ import typer
 from rich.text import Text
 
 from machina_cli import agent_mode
-from machina_cli.config import get_config, load_config, set_config
-from machina_cli.theme import ACCENT, MUTED, warn
+from machina_cli.config import DEFAULT_CONFIG, get_config, load_config, set_config
+from machina_cli.theme import ACCENT, MUTED, err, fix
 from machina_cli.ui import cell, console, make_table
 
 app = typer.Typer(help="Configuration management")
 
 # Keys whose values are secrets and must never be printed in bulk output.
 _SECRET_KEY = re.compile(r"(api[_-]?key|token|secret|password)", re.IGNORECASE)
+
+
+# What `config set` accepts: every setting, and the names `use` stores with the IDs.
+_KEYS = (*DEFAULT_CONFIG, "default_organization_name", "default_project_name")
 
 
 def _redact(config: dict) -> dict:
@@ -28,6 +32,12 @@ def config_set(
     json_output: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
 ):
     """Set a configuration value."""
+    if key not in _KEYS:
+        # The value is not repeated: it may be a key or token meant for `login`.
+        err(f"Unknown setting '{key}'", detail=f"known: {', '.join(_KEYS)}")
+        if _SECRET_KEY.search(key):
+            fix("sign in with a key using", "machina login --api-key <key>")
+        raise typer.Exit(agent_mode.EXIT_USAGE)
     set_config(key, value)
     if json_output:
         agent_mode.write_json({"key": key, "value": value})
@@ -47,8 +57,8 @@ def config_get(
         if json_output:
             agent_mode.write_json({"key": key, "value": None, "error": "key not found"})
             raise typer.Exit(1)
-        warn(f"Key '{key}' not found.")
-        return
+        err(f"Key '{key}' not found.")
+        raise typer.Exit(agent_mode.EXIT_ERROR)
     if value and not reveal and _SECRET_KEY.search(key):
         value = "***redacted***"
     if json_output:

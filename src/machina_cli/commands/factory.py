@@ -17,7 +17,7 @@ import time
 import typer
 from rich.panel import Panel
 
-from machina_cli import agent_mode
+from machina_cli import agent_mode, execution_outcome
 from machina_cli.factory_client import FactoryClient
 from machina_cli.theme import err, warn
 from machina_cli.ui import cell, console, datetime_cell, make_table, status_cell
@@ -105,6 +105,10 @@ def run(
     job_id = result.get("projectId") or result.get("jobId") or result.get("id", "")
 
     if json_output:
+        if watch_progress and job_id:
+            status, code = _watch(client, job_id)
+            agent_mode.write_json({**result, "status": status})
+            raise typer.Exit(code)
         agent_mode.write_json(result)
         return
 
@@ -119,7 +123,7 @@ def run(
     )
 
     if watch_progress and job_id:
-        _watch(client, job_id)
+        raise typer.Exit(_watch(client, job_id)[1])
 
 
 @app.command("status")
@@ -144,9 +148,12 @@ def watch(
     job_id: str = typer.Argument(..., help="Job ID"),
     project_id: str | None = typer.Option(None, "--project", "-p", help="Studio project ID"),
 ):
-    """Poll a job until it reaches a terminal status."""
+    """Poll a job until it reaches a terminal status.
+
+    Exit codes: 0 completed, 1 failed or cancelled, 3 still running or unknown.
+    """
     client = FactoryClient(project_id)
-    _watch(client, job_id)
+    raise typer.Exit(_watch(client, job_id)[1])
 
 
 @app.command("logs")
@@ -209,7 +216,7 @@ def follow_up(
         )
     )
     if watch_progress and new_id:
-        _watch(client, new_id)
+        raise typer.Exit(_watch(client, new_id)[1])
 
 
 @app.command("cancel")
@@ -369,8 +376,12 @@ def _is_chain_active(chain: dict) -> bool:
     return any(n.get("status") in ACTIVE_STATUSES for n in nodes)
 
 
-def _watch(client: FactoryClient, job_id: str, timeout: int = 1800):
-    """Poll the job chain every few seconds until nothing is active."""
+def _watch(client: FactoryClient, job_id: str, timeout: int = 1800) -> tuple[str, int]:
+    """Poll the job chain every few seconds until nothing is active.
+
+    Returns the build's status and the exit code for it: 0 completed, 1 failed or
+    cancelled, 3 when it is still running or its status is unknown.
+    """
     console.print()
     last_line = ""
     elapsed = 0
@@ -407,5 +418,9 @@ def _watch(client: FactoryClient, job_id: str, timeout: int = 1800):
                 )
         except SystemExit:
             pass
-    elif elapsed >= timeout:
+        return "completed", 0
+    if current.get("status") in TERMINAL_STATUSES:
+        return current["status"], 1
+    if elapsed >= timeout:
         warn("Timed out watching. The build may still be running.")
+    return current.get("status") or "unknown", execution_outcome.EXIT_UNKNOWN

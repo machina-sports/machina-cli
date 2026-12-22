@@ -6,7 +6,7 @@ import typer
 from rich.panel import Panel
 from rich.tree import Tree
 
-from machina_cli import agent_mode, config_resources, execution_outcome
+from machina_cli import agent_mode, config_resources, execution_outcome, run_params
 from machina_cli.project_client import ProjectAPIError, ProjectClient
 from machina_cli.theme import warn
 from machina_cli.ui import (
@@ -194,6 +194,7 @@ def run_agent(
         machina agent run my-agent --wait --timeout 600
         machina agent run my-agent force-competitors=true season_id=sr:season:123 --watch
     """
+    context_agent = run_params.parse(params)
     client = ProjectClient(project_id)
 
     # Fetch agent to get available context-agent inputs
@@ -203,20 +204,6 @@ def run_agent(
         agent_data = {}
 
     available_inputs = agent_data.get("context-agent", {})
-
-    # Parse key=value parameters
-    context_agent = {}
-    if params:
-        for param in params:
-            if "=" in param:
-                key, value = param.split("=", 1)
-                if value.lower() in ("true", "false"):
-                    value = value.lower() == "true"
-                elif value.isdigit():
-                    value = int(value)
-                context_agent[key] = value
-            else:
-                warn(f"Ignoring invalid param '{param}' (expected key=value)")
 
     # Interactive mode: if no params and there are available inputs, show them
     if not params and available_inputs and sys.stdin.isatty():
@@ -242,11 +229,7 @@ def run_agent(
 
             value = typer.prompt(f"  {key}{hint}", default="", show_default=False)
             if value:
-                if value.lower() in ("true", "false"):
-                    value = value.lower() == "true"
-                elif value.isdigit():
-                    value = int(value)
-                context_agent[key] = value
+                context_agent[key] = run_params.value_of(value)
 
         if not context_agent:
             console.print()
