@@ -106,8 +106,10 @@ STAR = "\001\033[1;38;2;255;92;31m\002✦\001\033[0m\002"
 
 def _build_prompt() -> str:
     """Build the REPL prompt string with context."""
-    org_name = get_config("default_organization_name") or ""
-    proj_name = get_config("default_project_name") or ""
+    org_name = (
+        get_config("default_organization_name") or get_config("default_organization_id") or ""
+    )
+    proj_name = get_config("default_project_name") or get_config("default_project_id") or ""
 
     _, token = resolve_auth_token()
     if not token:

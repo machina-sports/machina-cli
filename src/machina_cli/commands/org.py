@@ -107,9 +107,10 @@ def create(
     )
 
     org_id = result.get("data", {}).get("id", "")
-    made_default = not get_config("default_organization_id")
+    made_default = bool(org_id) and not get_config("default_organization_id")
     if made_default:
         set_config("default_organization_id", org_id)
+        set_config("default_organization_name", name)
     if json_output:
         agent_mode.write_json(
             {"id": org_id, "name": name, "slug": slug, "set_as_default": made_default}
@@ -129,7 +130,11 @@ def use(
 ):
     """Set default organization."""
     set_config("default_organization_id", org_id)
+    # Drop the old name first: left behind, it makes the prompt show the previous
+    # organization while commands run on this one.
+    set_config("default_organization_name", "")
     name = ""
+    unknown = False
 
     # Try to resolve org name for display and shell prompt
     try:
@@ -143,14 +148,23 @@ def use(
                 "sorters": ["name", 1],
             },
         )
-        for org in extract_collection(result):
+        rows = extract_collection(result)
+        for org in rows:
             if org.get("organization_id") == org_id:
                 name = org.get("organization_name", "")
                 if name:
                     set_config("default_organization_name", name)
                 break
+        else:
+            unknown = len(rows) < 100  # a full page may simply not reach it
     except Exception:
         pass
+
+    if unknown:
+        warn(
+            f"Organization {org_id} is not in your organization list.",
+            detail="check the ID with `machina org list`",
+        )
 
     if json_output:
         agent_mode.write_json({"default_organization_id": org_id, "name": name or None})
