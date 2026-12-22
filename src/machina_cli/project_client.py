@@ -182,6 +182,10 @@ class ProjectAPIError(SystemExit):
         return payload
 
 
+class UnreadableResponse(ProjectAPIError):
+    """A 2xx answer that is not JSON: nothing in it says whether the request ran."""
+
+
 class ProjectClient:
     """HTTP client for per-project Client API resources."""
 
@@ -220,10 +224,11 @@ class ProjectClient:
 
     def _handle_response(self, response: httpx.Response) -> dict:
         data = {}
+        readable = True
         try:
             data = response.json()
         except Exception:
-            pass
+            readable = not response.content
 
         error_msg = ""
         details = None
@@ -250,12 +255,17 @@ class ProjectClient:
                 "Run the command again to re-authenticate, or `machina login` to refresh your session."
             )
             raise ProjectAPIError(error_msg or "project session expired", status, details)
-        if status >= 400:
+        if not 200 <= status < 300:
             fallback = _STATUS_MESSAGES.get(status) or (
                 "Client API error." if status >= 500 else f"Request rejected (HTTP {status})."
             )
             err(f"{error_msg or fallback}")
             raise ProjectAPIError(error_msg or fallback.rstrip("."), status, details)
+
+        if not readable:
+            message = f"Unexpected answer from {self.api_url}: not JSON"
+            err(f"{message}.")
+            raise UnreadableResponse(message, status)
 
         # A 200 whose body says it failed is a failure: the legacy controllers
         # return {"status": false, "error": {...}} with HTTP 200 (and the agent

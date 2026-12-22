@@ -18,7 +18,7 @@ import time
 import httpx
 
 from machina_cli import agent_mode
-from machina_cli.project_client import ProjectClient
+from machina_cli.project_client import ProjectClient, UnreadableResponse
 from machina_cli.theme import err, warn
 
 EXIT_CODES = {"completed": 0, "failed": 1, "partial": 2}
@@ -74,7 +74,7 @@ def workflow_outcome(run: dict | None) -> str:
 
 
 class SubmissionUncertain(Exception):
-    """The submit request timed out: the run may or may not exist."""
+    """The submit request timed out or got no readable answer: the run may or may not exist."""
 
 
 class PollFailed(Exception):
@@ -132,7 +132,7 @@ def submit(client: ProjectClient, path: str, body: dict, timeout: float | None =
     caller tell the user how to reconcile; never resubmit."""
     try:
         return client.post(path, body, timeout=timeout)
-    except httpx.TimeoutException:
+    except (httpx.TimeoutException, UnreadableResponse):
         raise SubmissionUncertain() from None
 
 

@@ -119,6 +119,13 @@ def _strip_json_flags(argv: list[str]) -> list[str]:
 
 
 def _error_from_exception(exc: BaseException) -> dict[str, Any]:
+    import httpx
+
+    if isinstance(exc, httpx.TransportError):
+        from machina_cli.client import transport_failure
+
+        message, detail = transport_failure(exc)
+        return {"message": message, "detail": detail, "fix": None}
     formatter = getattr(exc, "format_message", None)
     message = formatter() if callable(formatter) else str(exc) or type(exc).__name__
     return {"message": message, "detail": None, "fix": None}
@@ -179,7 +186,7 @@ def _invoke(root, argv: list[str]) -> int:
         if _state["json"] and _state["error"] is None:
             _state["error"] = _error_from_exception(exc)
             if code == EXIT_ERROR and not hasattr(exc, "format_message") and name != "Abort":
-                _state["error"]["detail"] = name
+                _state["error"]["detail"] = _state["error"]["detail"] or name
     else:
         code = result if isinstance(result, int) else EXIT_OK
     return code
