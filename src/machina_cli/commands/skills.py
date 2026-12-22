@@ -12,6 +12,7 @@ from machina_cli.commands import agent as agent_cmd
 from machina_cli.commands import template
 from machina_cli.commands import workflow as workflow_cmd
 from machina_cli.theme import err, warn
+from machina_cli.ui import literal
 
 app = typer.Typer(help="Skills management")
 console = Console()
@@ -161,6 +162,7 @@ def skill_info(
     """Show a local skill's manifest (skill.yml). For an installed project Skill use `skills show`."""
     manifest_path, skill = _load_skill_manifest(Path(skill_path).name)
     if manifest_path and skill:
+        skill = literal(skill)
         console.print(
             Panel.fit(
                 f"[bold]Name:[/bold] {skill.get('name', 'N/A')}\n"
@@ -224,7 +226,7 @@ def run_skill(
             choices.append(("agent", ag.get("name")))
 
     if not choices:
-        console.print(
+        err(
             "No runnable entrypoints found in skill.",
             detail=str(skill.get("name", skill_name)),
         )
@@ -379,7 +381,7 @@ def show_skill(
         return
 
     def show(value):
-        return value if value not in (None, "", []) else "[dim]not supplied[/dim]"
+        return literal(value) if value not in (None, "", []) else "[dim]not supplied[/dim]"
 
     console.print(
         Panel.fit(
@@ -399,9 +401,9 @@ def show_skill(
     for kind in ("workflows", "agents"):
         for entry in view[kind]:
             label = entry.get("name") if isinstance(entry, dict) else entry
-            console.print(f"  [bold]{kind[:-1]}:[/bold] {label}")
+            console.print(f"  [bold]{kind[:-1]}:[/bold] {literal(label)}")
     for index, doc in enumerate(view["documents"], 1):
-        console.print(f"  [bold]doc {index}:[/bold] {doc['name']}  [dim]{doc['id']}[/dim]")
+        console.print(f"  [bold]doc {index}:[/bold] {literal(doc['name'])}  [dim]{doc['id']}[/dim]")
     if view["documents"]:
         console.print(f"[dim]Read them with[/dim] machina skills docs {skill}")
 

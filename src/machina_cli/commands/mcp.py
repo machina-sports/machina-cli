@@ -180,7 +180,7 @@ def url(
         agent_mode.write_json(payload)
         return
 
-    console.print(f"[bold]MCP URL:[/bold] {payload['url']}")
+    console.print(f"[bold]MCP URL:[/bold] {payload['url']}", soft_wrap=True)
     console.print(f"[bold]Transport:[/bold] {payload['transport']}")
     console.print(f"[bold]Auth header:[/bold] {payload['auth_header']}")
     if probed:

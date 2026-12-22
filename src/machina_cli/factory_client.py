@@ -135,20 +135,21 @@ class FactoryClient:
 
         error_msg = ""
         if isinstance(data, dict):
-            err = data.get("error")
+            error = data.get("error")
             error_msg = (
-                err
-                if isinstance(err, str)
-                else (err or {}).get("message", "")
-                if isinstance(err, dict)
+                error
+                if isinstance(error, str)
+                else (error or {}).get("message", "")
+                if isinstance(error, dict)
                 else ""
             )
 
         if response.status_code == 401:
             if self.mode == "session":
-                console.print("Studio session expired or invalid.")
+                err("Studio session expired or invalid.")
+                fix("sign in again with", "machina login")
             else:
-                console.print(
+                err(
                     "API key rejected by Factory.",
                     detail="the customers app may not accept api-key auth yet, or the key is invalid",
                 )

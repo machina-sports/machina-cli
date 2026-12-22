@@ -16,6 +16,7 @@ from machina_cli.ui import (
     emit_json,
     empty_state,
     extract_collection,
+    literal,
     make_table,
     meter,
     render_pagination,
@@ -155,7 +156,7 @@ def use(
     if json_output:
         agent_mode.write_json({"default_organization_id": org_id, "name": name or None})
         return
-    console.print(f"Default organization set to [bold]{name or org_id}[/bold]")
+    console.print(f"Default organization set to [bold]{literal(name or org_id)}[/bold]")
 
 
 # Token usage is read from the permanent `organization_ledger` collection via

@@ -11,6 +11,7 @@ from machina_cli.ui import (
     emit_json,
     empty_state,
     extract_collection,
+    literal,
     make_table,
     render_pagination,
     status_cell,
@@ -85,7 +86,7 @@ def get_connector(
         agent_mode.write_json(data)
         return
 
-    item = data if isinstance(data, dict) else {}
+    item = literal(data) if isinstance(data, dict) else {}
 
     console.print(
         Panel.fit(

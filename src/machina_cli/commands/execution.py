@@ -14,6 +14,7 @@ from machina_cli.ui import (
     emit_json,
     empty_state,
     extract_collection,
+    literal,
     make_table,
     render_pagination,
     status_cell,
@@ -91,9 +92,9 @@ def get_execution(
     wf_str = f"{completed_wf}/{total_wf}" if total_wf else "N/A"
 
     header = (
-        f"[bold]Name:[/bold] {data.get('name', 'N/A')}\n"
+        f"[bold]Name:[/bold] {literal(data.get('name', 'N/A'))}\n"
         f"[bold]Outcome:[/bold] {agent_outcome(data)}\n"
-        f"[bold]Status:[/bold] [{color}]{status}[/{color}]\n"
+        f"[bold]Status:[/bold] [{color}]{literal(status)}[/{color}]\n"
         f"[bold]ID:[/bold] {data.get('_id', 'N/A')}\n"
         f"[bold]Time:[/bold] {exec_time_str}\n"
         f"[bold]Workflows:[/bold] {wf_str}\n"
@@ -153,13 +154,13 @@ def _get_workflow_run(client: ProjectClient, run_id: str, json_output: bool):
     audit = run.get("audit") or {}
     console.print(
         Panel(
-            f"[bold]Name:[/bold] {run.get('name', 'N/A')}\n"
+            f"[bold]Name:[/bold] {literal(run.get('name', 'N/A'))}\n"
             f"[bold]Outcome:[/bold] {outcome}\n"
             f"[bold]Status:[/bold] {run.get('status', 'unknown')}\n"
             f"[bold]ID:[/bold] {run.get('_id', run_id)}\n"
             f"[bold]Finished:[/bold] {str(audit.get('finished_time', ''))[:19]}"
             + (
-                f"\n[bold]Reason:[/bold] [red]{audit['reason']}[/red]"
+                f"\n[bold]Reason:[/bold] [red]{literal(audit['reason'])}[/red]"
                 if audit.get("reason")
                 else ""
             ),

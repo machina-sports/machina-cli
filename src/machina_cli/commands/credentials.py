@@ -11,6 +11,7 @@ from machina_cli.ui import (
     console,
     empty_state,
     extract_collection,
+    literal,
     make_table,
     render_pagination,
     validate_pagination,
@@ -64,7 +65,7 @@ def generate(
     console.print()
     ok("API key generated.")
     console.print()
-    console.print(f"  [bold]{api_key}[/bold]\n")
+    console.print(f"  [bold]{api_key}[/bold]\n", soft_wrap=True)  # one line, so it can be copied
     console.print("[dim]Save this key securely — it won't be shown again.[/dim]")
 
 
@@ -165,10 +166,21 @@ def list_keys(
             ok(f"Copied '{copy}' key to clipboard.")
         except Exception:
             # Fallback: just print the key for manual copy
-            console.print(f"\n  {key_value}\n")
+            console.print(f"\n  {key_value}\n", soft_wrap=True)
             console.print(
-                "[dim]Tip: pipe to clipboard with[/dim] machina credentials list --copy {copy} | pbcopy"
+                f"[dim]Tip: pipe to clipboard with[/dim] machina credentials list --copy {copy} | pbcopy"
             )
+        return
+
+    if show_keys:
+        # A table would cut the keys to the column width.
+        for key in keys:
+            console.print(
+                f"[bold]{literal(key.get('name', ''))}[/bold]  [dim]{key.get('_id', '')}[/dim]\n"
+                f"  {key.get('key', '')}",
+                soft_wrap=True,
+            )
+        render_pagination(result, page=page, page_size=page_size, count=len(keys), noun="API keys")
         return
 
     table = make_table("API keys", expand=True)
@@ -177,26 +189,19 @@ def list_keys(
     table.add_column("ID", ratio=2, overflow="ellipsis")
 
     for key in keys:
-        key_value = key.get("key", "")
-        if show_keys:
-            display_key = cell(key_value)
-        else:
-            display_key = cell(_mask_key(key_value), style="dim")
-
         table.add_row(
             cell(key.get("name", ""), style="bold"),
-            display_key,
+            cell(_mask_key(key.get("key", "")), style="dim"),
             cell(key.get("_id", ""), style="dim"),
         )
 
     console.print(table)
     render_pagination(result, page=page, page_size=page_size, count=len(keys), noun="API keys")
 
-    if not show_keys:
-        console.print()
-        console.print(
-            "  [dim]Use[/dim] --show-keys [dim]to reveal full keys, or[/dim] --copy client-api [dim]to copy to clipboard[/dim]"
-        )
+    console.print()
+    console.print(
+        "  [dim]Use[/dim] --show-keys [dim]to reveal full keys, or[/dim] --copy client-api [dim]to copy to clipboard[/dim]"
+    )
 
 
 @app.command()
