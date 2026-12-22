@@ -56,7 +56,7 @@ def load_file(path: str) -> dict:
     if not file.is_file():
         raise ConfigError("invalid_file", f"file not found: {path}")
     try:
-        body = json.loads(file.read_text())
+        body = json.loads(file.read_text(encoding="utf-8"))
     except ValueError as exc:
         raise ConfigError("invalid_file", f"{path} is not valid JSON ({exc})") from None
     if not isinstance(body, dict) or not body:

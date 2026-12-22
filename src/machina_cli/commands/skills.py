@@ -146,7 +146,7 @@ def _load_skill_manifest(skill_name: str):
     ]
     for path in candidates:
         if path.exists():
-            with open(path, "r") as f:
+            with open(path, encoding="utf-8") as f:
                 data = yaml.safe_load(f) or {}
             return path, data.get("skill", {})
     return None, None
