@@ -67,7 +67,9 @@ def active() -> bool:
 def write_json(value: Any) -> None:
     """Print one JSON document to the real stdout."""
     out: TextIO = _state["stdout"] or sys.stdout
-    out.write(json.dumps(value, ensure_ascii=False, default=str) + "\n")
+    # A redirected stream on Windows is often cp1252: escape what it cannot hold.
+    ascii_only = "utf" not in (getattr(out, "encoding", None) or "utf-8").lower()
+    out.write(json.dumps(value, ensure_ascii=ascii_only, default=str) + "\n")
     out.flush()
     _state["emitted"] = True
 

@@ -326,7 +326,7 @@ def push_template(
         import yaml
 
         try:
-            with open(install_yaml_path, "r") as yf:
+            with open(install_yaml_path, encoding="utf-8") as yf:
                 manifest = yaml.safe_load(yf)
 
             if not isinstance(manifest, dict):

@@ -5,7 +5,6 @@ Shows current org/project context in the prompt. Exit with `exit` or Ctrl+D.
 """
 
 import os
-import readline
 import shlex
 
 from rich.text import Text
@@ -18,6 +17,11 @@ from machina_cli.catalog import (
     print_command_catalog,
 )
 from machina_cli.config import get_config, resolve_auth_token
+
+try:
+    import readline
+except ImportError:  # Windows Python has none: no history or tab completion there
+    readline = None
 
 console = theme.console
 
@@ -276,15 +280,13 @@ def _dispatch(line: str):
         theme.err(str(e))
 
 
-def start_repl():
-    """Start the interactive REPL session."""
-    # Set up readline
+def _load_readline(history_file: str) -> None:
+    """Tab completion and history, where Python has readline."""
     readline.set_completer(_completer)
     readline.set_completer_delims(" \t")
     readline.parse_and_bind("tab: complete")
 
     # History
-    history_file = os.path.expanduser("~/.machina/history")
     try:
         os.makedirs(os.path.dirname(history_file), exist_ok=True)
         readline.read_history_file(history_file)
@@ -297,6 +299,13 @@ def start_repl():
         # REPL still starts. See machina-sports/machina-cli#<issue>.
         pass
 
+
+def start_repl():
+    """Start the interactive REPL session."""
+    history_file = os.path.expanduser("~/.machina/history")
+    if readline:
+        _load_readline(history_file)
+
     _show_repl_banner()
 
     from machina_cli.update_check import maybe_notify_update
@@ -307,6 +316,8 @@ def start_repl():
         while True:
             try:
                 prompt = _build_prompt()
+                if not readline:  # the width markers are for readline only
+                    prompt = prompt.replace("\001", "").replace("\002", "")
                 line = input(prompt).strip()
                 if line:
                     _dispatch(line)
@@ -318,7 +329,8 @@ def start_repl():
         console.print(Text("  Goodbye.", style=theme.DIM))
         console.print()
     finally:
-        try:
-            readline.write_history_file(history_file)
-        except Exception:
-            pass
+        if readline:
+            try:
+                readline.write_history_file(history_file)
+            except Exception:
+                pass

@@ -14,7 +14,7 @@ import httpx
 from rich.console import Console
 from rich.text import Text
 
-from machina_cli import __version__
+from machina_cli import __version__, agent_mode
 from machina_cli.theme import err, ok, warn
 from machina_cli.versioning import is_newer
 
@@ -23,6 +23,7 @@ console = Console()
 REPO = "machina-sports/machina-cli"
 GITHUB_API = f"https://api.github.com/repos/{REPO}/releases/latest"
 INSTALL_SCRIPT = f"https://raw.githubusercontent.com/{REPO}/main/install.sh"
+WINDOWS_INSTALL_SCRIPT = f"https://raw.githubusercontent.com/{REPO}/main/install.ps1"
 
 
 def _installation_kind() -> str:
@@ -121,8 +122,12 @@ def _binary_target() -> Path:
 def _update_binary(version: str) -> bool:
     plat = _detect_platform()
     if not plat:
-        warn("Unsupported binary platform. Update manually:")
-        console.print(f"    curl -fsSL {INSTALL_SCRIPT} | bash")
+        if platform.system() == "Windows":
+            err("This build cannot update itself on Windows. Run in PowerShell:")
+            console.print(f"    irm {WINDOWS_INSTALL_SCRIPT} | iex", soft_wrap=True)
+        else:
+            err("Unsupported binary platform. Update manually:")
+            console.print(f"    curl -fsSL {INSTALL_SCRIPT} | bash", soft_wrap=True)
         return False
 
     asset_url = f"https://github.com/{REPO}/releases/download/v{version}/machina-{plat}"
@@ -179,7 +184,8 @@ def _update_binary(version: str) -> bool:
 def do_update(force: bool = False, check: bool = False) -> bool:
     """
     Update using the installation method that owns the current executable.
-    Returns True if updated, False if already latest or failed.
+    Returns True if updated, False if there was nothing to do. Exits with 1 when
+    the check or the update failed, so a script never takes that for "up to date".
     """
     console.print()
     console.print(f"  [dim]Current version:[/dim] [bold]v{__version__}[/bold]")
@@ -188,8 +194,8 @@ def do_update(force: bool = False, check: bool = False) -> bool:
         latest = get_latest_version()
 
     if not latest:
-        warn("Could not check for updates. Check your internet connection.")
-        return False
+        err("Could not check for updates. Check your internet connection.")
+        raise SystemExit(agent_mode.EXIT_ERROR)
 
     console.print(f"  [dim]Latest version:[/dim]  [bold]v{latest}[/bold]")
 
@@ -229,5 +235,9 @@ def do_update(force: bool = False, check: bool = False) -> bool:
         )
         return False
     if installation == "python":
-        return _update_python_package(latest, force)
-    return _update_binary(latest)
+        updated = _update_python_package(latest, force)
+    else:
+        updated = _update_binary(latest)
+    if not updated:
+        raise SystemExit(agent_mode.EXIT_ERROR)
+    return True

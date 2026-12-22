@@ -335,6 +335,10 @@ def run():
     With ``--json`` (or ``MACHINA_OUTPUT=json``) the run follows the agent
     contract in :mod:`machina_cli.agent_mode` instead: JSON-only stdout, an
     envelope for every result or failure, no update notice."""
+    for stream in (sys.stdout, sys.stderr):
+        # Same reason as in write_json: a "?" beats a command that dies on a "✦".
+        if "utf" not in (getattr(stream, "encoding", None) or "utf-8").lower():
+            stream.reconfigure(errors="replace")
     argv = sys.argv[1:]
     if agent_mode.json_requested(argv):
         sys.exit(agent_mode.run(typer.main.get_command(app), argv))
