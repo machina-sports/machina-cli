@@ -2,12 +2,14 @@
 
 import sys
 
+import httpx
 import typer
 from rich.text import Text
 from typer.core import TyperGroup
 
 from machina_cli import __version__, agent_mode, brand
 from machina_cli.catalog import PANEL_BY_COMMAND, print_command_catalog
+from machina_cli.client import transport_failure
 from machina_cli.commands import (
     agent,
     approvals,
@@ -35,7 +37,7 @@ from machina_cli.commands import (
     workflow,
 )
 from machina_cli.commands.auth import do_login
-from machina_cli.theme import INK, MUTED, console, interactive
+from machina_cli.theme import INK, MUTED, console, err, interactive
 
 
 def get_version() -> str:
@@ -340,6 +342,11 @@ def run():
         sys.exit(agent_mode.run(typer.main.get_command(app), argv))
     try:
         app()
+    except httpx.TransportError as exc:
+        # Timeouts and dropped connections: a sentence, not a traceback.
+        message, detail = transport_failure(exc)
+        err(message, detail=detail)
+        sys.exit(agent_mode.EXIT_ERROR)
     finally:
         from machina_cli.update_check import maybe_notify_update
 

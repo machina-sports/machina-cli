@@ -12,6 +12,19 @@ console = Console(stderr=True)
 TIMEOUT = 30.0
 
 
+def transport_failure(exc: httpx.TransportError) -> tuple[str, str | None]:
+    """One line for a request that got no usable answer, plus what to check next."""
+    host = exc.request.url.host if getattr(exc, "_request", None) else "the server"
+    if isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout)):
+        return f"Cannot reach {host}. Check your connection.", None
+    detail = None
+    if getattr(exc, "_request", None) and exc.request.method != "GET":
+        detail = "the request may still have gone through, so check before retrying"
+    if isinstance(exc, httpx.TimeoutException):
+        return f"{host} did not answer in time.", detail
+    return f"The connection to {host} was lost ({type(exc).__name__}).", detail
+
+
 class MachinaClient:
     """HTTP client that handles authentication and error formatting."""
 
@@ -31,10 +44,11 @@ class MachinaClient:
 
     def _handle_response(self, response: httpx.Response, quiet: bool = False) -> dict:
         data = {}
+        readable = True
         try:
             data = response.json()
         except Exception:
-            pass
+            readable = not response.content
 
         # Extract error message from response body if available
         error_msg = ""
@@ -42,6 +56,8 @@ class MachinaClient:
             error = data.get("error", {})
             if isinstance(error, dict):
                 error_msg = error.get("message", "")
+            elif isinstance(error, str):
+                error_msg = error
 
         def emit(message: str, *, remedy: tuple[str, str] | None = None):
             """Report one API failure, unless the caller asked for quiet."""
@@ -67,7 +83,16 @@ class MachinaClient:
             emit(error_msg or "Server error. Try again later.")
             raise SystemExit(1)
 
-        if isinstance(data, dict) and data.get("status") == "error":
+        if not 200 <= response.status_code < 300:
+            emit(error_msg or f"Request rejected (HTTP {response.status_code}).")
+            raise SystemExit(1)
+        if not readable:
+            emit(
+                f"Unexpected answer from {self.api_url}: not JSON. Check the API address.",
+            )
+            raise SystemExit(1)
+
+        if isinstance(data, dict) and data.get("status") in ("error", False):
             emit(error_msg or "Unknown error.")
             raise SystemExit(1)
 
