@@ -45,6 +45,58 @@ DEFAULT_REPO = "https://github.com/machina-sports/machina-templates.git/"
 DEFAULT_BRANCH = "main"
 
 
+def download_files(
+    path: str, repo: str, branch: str, gh_token: str | None = None, recursive: bool = False
+) -> Path:
+    """Copy a folder of the repo into ./<name>.
+
+    Nothing is written until every file has arrived, so a failed download never
+    leaves an empty or half-filled folder behind.
+    """
+    import urllib.parse
+
+    import httpx
+
+    # Extract owner/repo from GitHub URL
+    repo_cleaned = repo.replace(".git", "").replace(".git/", "").rstrip("/")
+    if "github.com/" in repo_cleaned:
+        owner_repo = repo_cleaned.split("github.com/")[1]
+    else:
+        owner_repo = "machina-sports/machina-templates"
+
+    auth = {"Authorization": f"Bearer {gh_token}"} if gh_token else {}
+    files: dict[Path, bytes] = {}
+
+    def collect(remote: str, relative: Path, http: httpx.Client):
+        url = f"https://api.github.com/repos/{owner_repo}/contents/{urllib.parse.quote(remote)}"
+        listing = http.get(
+            f"{url}?ref={branch}", headers={"Accept": "application/vnd.github.v3+json", **auth}
+        )
+        listing.raise_for_status()
+        entries = listing.json()
+        for entry in entries if isinstance(entries, list) else []:
+            name = entry.get("name")
+            if not name:
+                continue
+            if entry.get("type") == "file" and entry.get("download_url"):
+                content = http.get(entry["download_url"], headers=auth)
+                content.raise_for_status()
+                files[relative / name] = content.content
+            elif entry.get("type") == "dir" and recursive:
+                collect(f"{remote}/{name}", relative / name, http)
+
+    with httpx.Client(timeout=30.0) as http:
+        collect(path, Path(), http)
+    if not files:
+        raise ValueError(f"no files at {path} in {owner_repo}")
+
+    target = Path.cwd() / Path(path).name
+    for relative, content in files.items():
+        (target / relative).parent.mkdir(parents=True, exist_ok=True)
+        (target / relative).write_bytes(content)
+    return target
+
+
 @app.command("list")
 def list_templates(
     project_id: str | None = typer.Option(None, "--project", "-p", help="Project ID"),
@@ -167,12 +219,6 @@ def install_template(
 ):
     """Install a template: Provisions cloud resources via API and downloads local agent context."""
     import os
-    import urllib.parse
-
-    import httpx
-
-    client = ProjectClient(project_id)
-    template_name = template_path.split("/")[-1]
 
     # Auto-detect private repo when a GH token is around but --private wasn't
     # passed; resolves the GITHUB_TOKEN fallback transparently.
@@ -184,6 +230,23 @@ def install_template(
             "Pass --gh-token, or export GH_TOKEN / GITHUB_TOKEN.",
         )
         raise typer.Exit(1)
+    install(template_path, project_id, repo, branch, private, gh_token, json_output)
+
+
+def install(
+    template_path: str,
+    project_id: str | None,
+    repo: str,
+    branch: str,
+    private: bool = False,
+    gh_token: str | None = None,
+    json_output: bool = False,
+):
+    """The install itself, shared with `machina skills install`."""
+    import httpx
+
+    client = ProjectClient(project_id)
+    template_name = Path(template_path).name
 
     if not json_output:
         console.print(
@@ -218,51 +281,31 @@ def install_template(
             f"[bold green]Downloading local agent context for '{template_name}'...[/bold green]"
         )
 
-    local_dir = Path.cwd() / template_name
-    local_dir.mkdir(parents=True, exist_ok=True)
-
-    # Extract owner/repo from GitHub URL
-    repo_cleaned = repo.replace(".git", "").replace(".git/", "").rstrip("/")
-    if "github.com/" in repo_cleaned:
-        owner_repo = repo_cleaned.split("github.com/")[1]
-    else:
-        owner_repo = "machina-sports/machina-templates"
-
-    api_url = f"https://api.github.com/repos/{owner_repo}/contents/{urllib.parse.quote(template_path)}?ref={branch}"
-
-    gh_headers = {"Accept": "application/vnd.github.v3+json"}
-    if gh_token:
-        gh_headers["Authorization"] = f"Bearer {gh_token}"
     try:
-        with httpx.Client(timeout=30.0) as http_client:
-            resp = http_client.get(api_url, headers=gh_headers)
-            if resp.status_code == 200:
-                files = resp.json()
-                if isinstance(files, list):
-                    for file_info in files:
-                        if file_info.get("type") == "file":
-                            download_url = file_info.get("download_url")
-                            file_name = file_info.get("name")
-                            if download_url and file_name:
-                                file_resp = http_client.get(
-                                    download_url,
-                                    headers=(
-                                        {"Authorization": f"Bearer {gh_token}"}
-                                        if gh_token
-                                        else None
-                                    ),
-                                )
-                                if file_resp.status_code == 200:
-                                    with open(local_dir / file_name, "wb") as f:
-                                        f.write(file_resp.content)
-            else:
-                if not json_output:
-                    console.print(
-                        f"[yellow]Warning:[/yellow] Could not fetch local files from GitHub API (Status {resp.status_code})."
-                    )
-    except Exception as e:
-        if not json_output:
-            warn("Warning", detail=f"Local download failed: {e!s}")
+        download_files(template_path, repo, branch, gh_token)
+    except (httpx.HTTPError, ValueError, OSError) as error:
+        reason = (
+            f"GitHub answered {error.response.status_code}"
+            if isinstance(error, httpx.HTTPStatusError)
+            else str(error)
+        )
+        message = (
+            f"'{template_name}' is installed in the project, but its local files are missing "
+            f"({reason})"
+        )
+        if json_output:
+            agent_mode.write_json(
+                {
+                    "status": "partial",
+                    "message": message,
+                    "cloud_provisioned": True,
+                    "local_path": None,
+                }
+            )
+        else:
+            err(message)
+            console.print("  Run the same command again to get them.")
+        raise typer.Exit(1) from None
 
     # Agent-First Handoff Output
     if json_output:
@@ -290,6 +333,29 @@ def install_template(
         console.print("</machina_install_result>")
 
 
+def zip_template(folder: Path, zip_file: str) -> None:
+    """Zip the template, leaving out what only belongs on this computer.
+
+    `.git` is the history and `.env*` holds local settings; the example files
+    people commit on purpose stay.
+    """
+    import os
+    import zipfile
+
+    def local_only(name: str) -> bool:
+        if name == ".git":
+            return True
+        is_env = name == ".env" or name.startswith(".env.")
+        return is_env and not name.endswith((".example", ".sample", ".template"))
+
+    with zipfile.ZipFile(zip_file, "w", zipfile.ZIP_DEFLATED) as archive:
+        for root, folders, names in os.walk(folder):
+            folders[:] = sorted(name for name in folders if not local_only(name))
+            for name in sorted(folders + [name for name in names if not local_only(name)]):
+                path = Path(root) / name
+                archive.write(path, path.relative_to(folder))
+
+
 @app.command("push")
 def push_template(
     target_dir: str = typer.Argument(
@@ -301,7 +367,6 @@ def push_template(
     ),
 ):
     """Push a custom template from local workspace to the Machina Pod."""
-    import shutil
     import tempfile
 
     client = ProjectClient(project_id)
@@ -370,10 +435,8 @@ def push_template(
         console.print(f"[bold green]Zipping {target_path.name} for deployment...[/bold green]")
 
     with tempfile.TemporaryDirectory() as tmpdirname:
-        zip_path = Path(tmpdirname) / target_path.name
-        # Create a zip archive of the directory
-        shutil.make_archive(str(zip_path), "zip", target_path)
-        zip_file = f"{zip_path}.zip"
+        zip_file = str(Path(tmpdirname) / f"{target_path.name}.zip")
+        zip_template(target_path, zip_file)
 
         if not json_output:
             console.print("[bold green]Deploying to Machina Cloud Pod...[/bold green]")
