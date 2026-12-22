@@ -15,6 +15,7 @@ from machina_cli.ui import (
     emit_json,
     empty_state,
     extract_collection,
+    literal,
     make_table,
     render_pagination,
     status_cell,
@@ -90,7 +91,7 @@ def get_workflow(
         agent_mode.write_json(data)
         return
 
-    wf = data if not isinstance(data, list) else data[0] if data else {}
+    wf = literal(data if not isinstance(data, list) else data[0] if data else {})
 
     console.print(
         Panel.fit(
@@ -166,9 +167,9 @@ def run_workflow(
         wf_title = wf_data.get("name", name)
         wf_desc = wf_data.get("description", "")
         console.print()
-        console.print(f"  [bold]Workflow:[/bold] [#FF5C1F]{wf_title}[/#FF5C1F]")
+        console.print(f"  [bold]Workflow:[/bold] [#FF5C1F]{literal(wf_title)}[/#FF5C1F]")
         if wf_desc:
-            console.print(f"  [dim]{wf_desc}[/dim]")
+            console.print(f"  [dim]{literal(wf_desc)}[/dim]")
         console.print()
         console.print("  [bold]Available inputs:[/bold] [dim](press Enter to skip)[/dim]")
         console.print()
@@ -203,9 +204,9 @@ def run_workflow(
 
     if not json_output:  # --json keeps stdout to the one result document
         console.print()
-        console.print(f"  [bold]Running workflow:[/bold] [#FF5C1F]{name}[/#FF5C1F]")
+        console.print(f"  [bold]Running workflow:[/bold] [#FF5C1F]{literal(name)}[/#FF5C1F]")
         for k, v in context.items():
-            console.print(f"  [dim]{k}=[/dim]{v}")
+            console.print(f"  [dim]{literal(k)}=[/dim]{literal(v)}")
         console.print(f"  [dim]Mode:[/dim] {'sync' if sync else 'async'}")
         console.print()
 

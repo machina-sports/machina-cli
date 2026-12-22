@@ -202,7 +202,7 @@ def report(
 
     from rich.panel import Panel
 
-    from machina_cli.ui import console
+    from machina_cli.ui import console, literal
 
     code = 0 if mode == "submit" else exit_code(outcome)
     status = (run or {}).get("status") or data.get("status")
@@ -235,7 +235,7 @@ def report(
             f"{record.get('total_workflows')}"
         )
     if record.get("error"):
-        lines.append(f"[bold]Error:[/bold] [red]{record['error']}[/red]")
+        lines.append(f"[bold]Error:[/bold] [red]{literal(record['error'])}[/red]")
     titles = {
         "submit": "Submitted — not completed",
         "timeout": "Still running — wait timed out",

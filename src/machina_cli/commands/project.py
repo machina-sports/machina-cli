@@ -14,6 +14,7 @@ from machina_cli.ui import (
     empty_state,
     extract_collection,
     kv,
+    literal,
     make_table,
     render_pagination,
     rule,
@@ -181,7 +182,7 @@ def use(
     if json_output:
         agent_mode.write_json({"default_project_id": project_id, "name": name or None})
         return
-    console.print(f"Default project set to [bold]{name or project_id}[/bold]")
+    console.print(f"Default project set to [bold]{literal(name or project_id)}[/bold]")
 
 
 @app.command()

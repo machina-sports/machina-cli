@@ -17,6 +17,7 @@ from machina_cli.ui import (
     emit_json,
     empty_state,
     extract_collection,
+    literal,
     make_table,
     render_pagination,
     status_cell,
@@ -113,19 +114,20 @@ def get_agent(
     freq_str = f"{frequency} min" if frequency else "N/A"
 
     # Header
+    shown = literal(agent)
     header = (
-        f"[bold]Title:[/bold] {agent.get('title', agent.get('name', 'N/A'))}\n"
-        f"[bold]Name:[/bold] {agent.get('name', 'N/A')}\n"
+        f"[bold]Title:[/bold] {shown.get('title', shown.get('name', 'N/A'))}\n"
+        f"[bold]Name:[/bold] {shown.get('name', 'N/A')}\n"
         f"[bold]Status:[/bold] [{color}]{status}[/{color}]"
         f"  [bold]Scheduled:[/bold] {sched_str}"
         f"  [bold]Processing:[/bold] {proc_str}"
         f"  [bold]Frequency:[/bold] {freq_str}\n"
         f"[bold]ID:[/bold] {agent.get('_id', 'N/A')}\n"
-        f"[bold]Description:[/bold] {agent.get('description', 'N/A')}\n"
+        f"[bold]Description:[/bold] {shown.get('description', 'N/A')}\n"
         f"[bold]Last Execution:[/bold] {str(agent.get('last_execution', 'N/A'))[:25]}\n"
         f"[bold]Created:[/bold] {str(agent.get('created', ''))[:25]}"
     )
-    console.print(Panel(header, title=f"Agent: {agent.get('name', '')}", border_style="#FF5C1F"))
+    console.print(Panel(header, title=f"Agent: {shown.get('name', '')}", border_style="#FF5C1F"))
 
     # Workflows
     workflows = agent.get("workflows", [])
@@ -157,7 +159,7 @@ def get_agent(
             val_str = str(val)
             if len(val_str) > 60:
                 val_str = val_str[:60] + "..."
-            tree.add(f"[bold]{key}:[/bold] [dim]{val_str}[/dim]")
+            tree.add(f"[bold]{literal(key)}:[/bold] [dim]{literal(val_str)}[/dim]")
         console.print(tree)
 
 
@@ -223,9 +225,9 @@ def run_agent(
         agent_title = agent_data.get("title", agent_data.get("name", name))
         agent_desc = agent_data.get("description", "")
         console.print()
-        console.print(f"  [bold]Agent:[/bold] [#FF5C1F]{agent_title}[/#FF5C1F]")
+        console.print(f"  [bold]Agent:[/bold] [#FF5C1F]{literal(agent_title)}[/#FF5C1F]")
         if agent_desc:
-            console.print(f"  [dim]{agent_desc}[/dim]")
+            console.print(f"  [dim]{literal(agent_desc)}[/dim]")
         console.print()
         console.print("  [bold]Available inputs:[/bold] [dim](press Enter to skip)[/dim]")
         console.print()
@@ -264,9 +266,9 @@ def run_agent(
 
     if not json_output:  # --json keeps stdout to the one result document
         console.print()
-        console.print(f"  [bold]Running agent:[/bold] [#FF5C1F]{name}[/#FF5C1F]")
+        console.print(f"  [bold]Running agent:[/bold] [#FF5C1F]{literal(name)}[/#FF5C1F]")
         for k, v in context_agent.items():
-            console.print(f"  [dim]{k}=[/dim]{v}")
+            console.print(f"  [dim]{literal(k)}=[/dim]{literal(v)}")
         console.print()
 
     # Execute. Submit-only (default) returns an accepted run id; --sync and

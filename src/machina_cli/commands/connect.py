@@ -152,10 +152,10 @@ def run(
     shown = token if reveal else _mask_key(token)
     hint = "" if reveal else "  [dim](masked — use --reveal)[/dim]"
     console.print(f"[bold]Name:[/bold]        {server_name}")
-    console.print(f"[bold]MCP URL:[/bold]     {payload['url']}")
+    console.print(f"[bold]MCP URL:[/bold]     {payload['url']}", soft_wrap=True)
     console.print(f"[bold]Transport:[/bold]   {payload['transport']}")
     console.print(f"[bold]Auth header:[/bold] {header_name}")
-    console.print(f"[bold]Token:[/bold]       {shown}{hint}")
+    console.print(f"[bold]Token:[/bold]       {shown}{hint}", soft_wrap=True)
     if probed:
         console.print(
             f"[bold]Protocol:[/bold]    {probed['protocol_version']}  [green]ready "
@@ -174,7 +174,8 @@ def run(
 
     console.print("\n[dim]Register with sportsclaw:[/dim]")
     console.print(
-        f"  [bold]sportsclaw mcp add[/bold] {payload['url']} --name {server_name} --token <token>"
+        f"  [bold]sportsclaw mcp add[/bold] {payload['url']} --name {server_name} --token <token>",
+        soft_wrap=True,
     )
     console.print(
         "[dim]Get the token with[/dim] machina connect --reveal[dim], or[/dim] --json --reveal[dim] for a script.[/dim]"

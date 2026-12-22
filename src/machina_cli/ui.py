@@ -22,6 +22,7 @@ from email.utils import parsedate_to_datetime
 from typing import Any
 
 import typer
+from rich.markup import escape
 from rich.text import Text
 
 from machina_cli import agent_mode, theme
@@ -63,6 +64,7 @@ __all__ = [
     "hint",
     "info",
     "kv",
+    "literal",
     "make_table",
     "meter",
     "ok",
@@ -157,6 +159,23 @@ def cell(value: Any, *, style: str = "", empty: str = "—") -> Text:
         value = empty
         style = style or MUTED
     return Text(str(value), style=style, overflow="ellipsis")
+
+
+def literal(value: Any) -> Any:
+    """API data made safe to interpolate into a markup string.
+
+    Without this, ``[key]`` in a description disappears and ``[/v1/items]`` is an
+    unmatched closing tag that ends the command with a traceback. Strings inside
+    dicts and lists are escaped too. Not for ``cell`` or JSON output, which
+    already print text as it is.
+    """
+    if isinstance(value, str):
+        return escape(value)
+    if isinstance(value, Mapping):
+        return {key: literal(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [literal(item) for item in value]
+    return value
 
 
 def status_cell(value: Any) -> Text:

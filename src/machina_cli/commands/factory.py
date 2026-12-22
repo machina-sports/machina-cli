@@ -20,7 +20,7 @@ from rich.panel import Panel
 from machina_cli import agent_mode
 from machina_cli.factory_client import FactoryClient
 from machina_cli.theme import err, warn
-from machina_cli.ui import cell, console, datetime_cell, make_table, status_cell
+from machina_cli.ui import cell, console, datetime_cell, literal, make_table, status_cell
 
 app = typer.Typer(help="Trigger Factory coding-agent jobs")
 
@@ -92,7 +92,7 @@ def run(
         body["clientApiUrl"] = client.client_api_url
 
     console.print()
-    console.print(f"  [bold]Factory build:[/bold] [#FF5C1F]{prompt}[/#FF5C1F]")
+    console.print(f"  [bold]Factory build:[/bold] [#FF5C1F]{literal(prompt)}[/#FF5C1F]")
     if target:
         console.print(f"  [dim]repo:[/dim] {target['owner']}/{target['repo']}")
     if mode:
@@ -168,13 +168,13 @@ def logs(
         kind = ev.get("kind")
         if kind == "agent":
             tone = "red" if ev.get("tone") == "error" else "white"
-            console.print(f"  [{tone}]{ev.get('text', '').strip()}[/{tone}]")
+            console.print(f"  [{tone}]{literal(ev.get('text', '').strip())}[/{tone}]")
         elif kind == "action":
             icon = icons.get(ev.get("icon", ""), "•")
             tone = "red" if ev.get("tone") == "error" else "cyan"
-            console.print(f"  [{tone}]{icon}[/{tone}] [dim]{ev.get('label', '')}[/dim]")
+            console.print(f"  [{tone}]{icon}[/{tone}] [dim]{literal(ev.get('label', ''))}[/dim]")
         elif kind == "user":
-            console.print(f"  [#FF5C1F]»[/#FF5C1F] {ev.get('text', '').strip()}")
+            console.print(f"  [#FF5C1F]»[/#FF5C1F] {literal(ev.get('text', '').strip())}")
         elif kind == "turn-divider":
             console.print(f"  [dim]── {ev.get('label', 'continuation')} ──[/dim]")
         elif kind == "status":
@@ -312,7 +312,7 @@ def whoami(
 
     # Recognized if Factory returned a uid (session) or an org (api-key).
     if not me.get("uid") and not me.get("organization"):
-        console.print(
+        warn(
             "Factory does not recognize you.",
             detail="run `machina login`, or set a valid project API key",
         )
@@ -383,7 +383,7 @@ def _watch(client: FactoryClient, job_id: str, timeout: int = 1800):
                 break
             current = chain.get("current", {})
             st = current.get("status", "")
-            line = f"  {current.get('task', '')[:50]} → [{_status_color(st)}]{st}[/{_status_color(st)}]"
+            line = f"  {literal(current.get('task', '')[:50])} → [{_status_color(st)}]{st}[/{_status_color(st)}]"
             if line != last_line:
                 live.update(line)
                 last_line = line
