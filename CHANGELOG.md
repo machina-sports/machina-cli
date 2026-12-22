@@ -4,7 +4,31 @@ All notable changes to machina-cli are documented here.
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-22
+
+### Changed
+Scripts may notice these: commands that used to exit 0 after a problem now say so.
+- **A refused request is an error.** When Machina refuses a request, redirects it or answers with something that isn't JSON, the command shows the reason and exits 1. Several commands used to print a success message. A timeout or lost connection is one line, not a traceback. If the answer to starting a run can't be read, the exit code is 3 (outcome unknown), so the run isn't started twice by accident.
+- **`agent run`, `workflow run` and `skills run` stop on a parameter that isn't `key=value`** (exit 2). They used to skip it and run anyway.
+- **Numbers with leading zeros stay as typed.** `id=007` is sent as "007", not 7.
+- **`factory watch` and `--watch` exit with the build's result:** 0 completed, 1 failed or cancelled, 3 still running or unknown. `factory run --watch --json` waits for the result.
+- **`config set` refuses settings it doesn't know**, and `config get` exits 1 when a setting doesn't exist.
+- **`template install` and `skills install` exit 1 when the local files are missing**, even if the project accepted the install. Run the command again to get them.
+- **`template push` and `skills push` leave out `.git` and `.env` files.** Example files such as `.env.example` are still sent.
+- **`update` and `update --check` exit 1 when they can't check or update.**
+
+### Added
+- **`machina verify`**, checks for developers who have the Machina repositories side by side on their computer.
+
 ### Fixed
+- **`machina skills install` works again.** It always ended in a crash.
+- **`skills install` and `skills push` carry on when the helper skill can't be downloaded**, and try again next time. They no longer leave an empty folder.
+- **Browser sign-in listens on the port it announces.** The port was opened twice, so another program could take it in between.
+- **`machina login` replaces an old saved API key**, so the new sign-in is the one that is used.
+- **The interactive session opens on Windows**, without history or tab completion. It also no longer stops on an empty history file on macOS.
+- **Files are read as UTF-8 on every system**, and redirected output no longer ends a command on Windows. The Windows app points to the PowerShell installer for updates.
+- **Text from Machina prints exactly as it is.** Words in square brackets used to disappear or end the command with a traceback. Keys and addresses stay on one line, and `credentials list --show-keys` shows the full key.
+- **The prompt shows the project your commands use** after `project use`, `org use` or `project create`.
 - **`machina org create` and `machina project create` work without `--slug`.** Both asked Core for a slug with `{"name": ...}`, but the routes read `organization_name` (org) and `organization_id` + `project_name` (project). Core answered with a string error code that it also used as the HTTP status, so the reply was the illegal status line `HTTP/1.1 0 DATA_REQUIRED` and the CLI crashed. This has been the case since the first scaffold, for every user, sysadmin included; only `--slug` avoided it.
 - **A malformed response from the API is an error, not a traceback.** `httpx.RemoteProtocolError` now ends the command with "Machina API sent a malformed response" and exit 1.
 
